@@ -16,12 +16,9 @@ export const useCourseStore = create<CourseStore>()(
       setBlueprint: (blueprint: DayBlueprint[]) => set({ blueprint }),
 
       setActiveDay: (day: number) => {
-        const status = get().getDayStatus(day);
-        if (status !== 'Locked') {
-          set((state) => ({
-            progress: { ...state.progress, activeDay: day, activeLoop: 1 },
-          }));
-        }
+        set((state) => ({
+          progress: { ...state.progress, activeDay: day, activeLoop: 1 },
+        }));
       },
 
       setActiveLoop: (loopId: number) => {
@@ -77,15 +74,7 @@ export const useCourseStore = create<CourseStore>()(
         if (completedDays.includes(day)) return 'Mastered';
         if (day === activeDay) return 'In-Progress';
         
-        // Check if previous day is mastered
-        if (day === 1 || completedDays.includes(day - 1)) {
-           // If it's not in completedDays and not activeDay, it might be the next one to tackle
-           // But according to rules, you can only have one In-Progress? 
-           // Let's refine: Day N is Locked if Day N-1 is not Mastered.
-           return day <= activeDay ? 'In-Progress' : 'Locked';
-        }
-        
-        return 'Locked';
+        return 'Available';
       },
     }),
     {

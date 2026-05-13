@@ -38,8 +38,8 @@ export function Sidebar() {
         return <CheckCircle2 className="w-4 h-4 text-pitch-green" />;
       case 'In-Progress':
         return <PlayCircle className="w-4 h-4 text-pitch-green" />;
-      case 'Locked':
-        return <Lock className="w-4 h-4 text-slate-400" />;
+      case 'Available':
+        return <div className="w-4 h-4 rounded-full border-2 border-slate-200" />;
     }
   };
 
@@ -81,14 +81,12 @@ export function Sidebar() {
                     return (
                       <button
                         key={day.day}
-                        disabled={status === 'Locked'}
                         onClick={() => setActiveDay(day.day)}
                         className={cn(
                           'w-full flex items-center gap-3 p-2 text-sm rounded-md transition-all',
                           isActive
                             ? 'bg-slate-100 text-deep-slate font-semibold'
-                            : 'text-slate-500 hover:bg-slate-50',
-                          status === 'Locked' && 'opacity-50 cursor-not-allowed'
+                            : 'text-slate-500 hover:bg-slate-50'
                         )}
                       >
                         {getStatusIcon(status)}

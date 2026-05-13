@@ -8,9 +8,15 @@ export interface Loop {
   requires_mermaid?: boolean;
   mermaid_code?: string;
   widget_trigger?: string;
+  quiz?: {
+    question: string;
+    options: string[];
+    answer: string;
+  };
   drill_markdown: string;
   initial_code: string;
   expected_output_description: string;
+  interview_question?: string;
 }
 
 export interface DayBlueprint {
@@ -18,11 +24,10 @@ export interface DayBlueprint {
   phase: number;
   topic: string;
   required_foundation: string;
-  match_day_project: string;
   loops: Loop[];
 }
 
-export type DayStatus = 'Locked' | 'In-Progress' | 'Mastered';
+export type DayStatus = 'Available' | 'In-Progress' | 'Mastered';
 
 export interface CourseProgress {
   completedDays: number[];

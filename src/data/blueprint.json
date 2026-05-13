@@ -4,7 +4,6 @@
     "phase": 1,
     "topic": "The AI Pitch: Setting Up the Field",
     "required_foundation": "Python Basics",
-    "match_day_project": "Environment Readiness Check",
     "loops": [
       {
         "loop_id": 1,
@@ -13,18 +12,31 @@
         "theory_markdown": "### Tensors: The Foundation\nIn AI, data is represented as Tensors. Think of a scalar as a single stat (goals scored), a vector as a player's profile (pace, shooting, passing), and a matrix as a team's lineup.",
         "requires_mermaid": true,
         "mermaid_code": "graph TD\n    A[Scalar: 0D] --> B[Vector: 1D]\n    B --> C[Matrix: 2D]\n    C --> D[Tensor: 3D+]",
-        "drill_markdown": "### Task\nInitialize a 2D tensor representing a 3x3 grid using NumPy.",
-        "initial_code": "import numpy as np\n\ndef create_pitch():\n    # Your code here\n    pitch = \n    return pitch",
-        "expected_output_description": "A 3x3 numpy array of zeros."
+        "quiz": {
+          "question": "What is a 2D tensor typically called in mathematics?",
+          "options": ["Scalar", "Vector", "Matrix", "Cube"],
+          "answer": "Matrix"
+        },
+        "widget_trigger": "tensor_visualizer",
+        "drill_markdown": "### Task\nInitialize a 2D tensor representing a 3x3 grid using NumPy. Ensure you use the correct dtype for float representation.",
+        "initial_code": "import numpy as np\n\ndef create_pitch():\n    # TODO: Create a 3x3 array of zeros with dtype='float32'\n    pitch = \n    return pitch",
+        "expected_output_description": "A 3x3 numpy array of zeros with float32 type.",
+        "interview_question": "Explain the memory layout differences between a row-major and column-major tensor and how it affects cache performance during backpropagation."
       },
       {
         "loop_id": 2,
         "concept": "Vector Operations: Pass Completion",
         "football_analogy": "Calculating the distance and angle of a pass.",
         "theory_markdown": "### Vector Math\nVector addition and dot products are like calculating the combined effect of multiple player movements.",
-        "drill_markdown": "### Task\nCalculate the dot product of two vectors representing player positions.",
-        "initial_code": "import numpy as np\n\ndef pass_accuracy(v1, v2):\n    # Calculate dot product\n    result = \n    return result",
-        "expected_output_description": "Dot product of [1, 2] and [3, 4]."
+        "quiz": {
+          "question": "What does a dot product of zero between two vectors imply?",
+          "options": ["They are parallel", "They are orthogonal", "They are identical", "One is zero"],
+          "answer": "They are orthogonal"
+        },
+        "drill_markdown": "### Task\nCalculate the dot product of two vectors representing player positions. Handle the case where vectors might not have the same dimensions by raising a ValueError.",
+        "initial_code": "import numpy as np\n\ndef pass_accuracy(v1, v2):\n    # TODO: Check dimensions and calculate dot product\n    result = \n    return result",
+        "expected_output_description": "Dot product of [1, 2] and [3, 4] or ValueError if mismatched.",
+        "interview_question": "How would you optimize dot product calculations for sparse vectors in a high-throughput real-time analytics system?"
       }
     ]
   },
@@ -33,16 +45,21 @@
     "phase": 1,
     "topic": "Linear Regression: Predicting Expected Goals (xG)",
     "required_foundation": "Basic Statistics",
-    "match_day_project": "xG Predictor",
     "loops": [
       {
         "loop_id": 1,
         "concept": "Line of Best Fit",
         "football_analogy": "Predicting if a shot will score based on distance from goal.",
         "theory_markdown": "### Linear Regression\nFinding the line that minimizes the distance between predicted and actual outcomes.",
-        "drill_markdown": "### Task\nImplement a simple linear function: y = mx + b.",
-        "initial_code": "def predict_xg(distance, m, b):\n    # Your code here\n    return ",
-        "expected_output_description": "Calculated value based on m=0.1, b=0.05, distance=10."
+        "quiz": {
+          "question": "Which loss function is most commonly used in simple Linear Regression?",
+          "options": ["Cross-Entropy", "Mean Squared Error", "Hinge Loss", "Absolute Error"],
+          "answer": "Mean Squared Error"
+        },
+        "drill_markdown": "### Task\nImplement a simple linear function: y = mx + b. Vectorize the implementation to handle multiple inputs (x as a numpy array) efficiently.",
+        "initial_code": "import numpy as np\n\ndef predict_xg(distance, m, b):\n    # TODO: Vectorized linear prediction\n    return ",
+        "expected_output_description": "Calculated value or array based on m=0.1, b=0.05.",
+        "interview_question": "Explain the concept of 'multicollinearity' and how it impacts the interpretability of weights in a multiple linear regression model."
       }
     ]
   }

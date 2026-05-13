@@ -27,10 +27,6 @@ export function GamePlan() {
               <Shield className="w-4 h-4 text-pitch-green" />
               Foundation: {activeDayBlueprint.required_foundation}
             </div>
-            <div className="flex items-center gap-1.5 text-slate-500 text-sm font-medium">
-              <Target className="w-4 h-4 text-pitch-green" />
-              Match Day: {activeDayBlueprint.match_day_project}
-            </div>
           </div>
         </div>
 

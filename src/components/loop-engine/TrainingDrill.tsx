@@ -48,89 +48,136 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xl h-[600px]">
-      <div className="flex flex-col h-full border-r border-slate-200">
-        <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-          <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Technical Briefing</span>
+    <div className="flex flex-col gap-6 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xl h-[500px]">
+        <div className="flex flex-col h-full border-r border-slate-200">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+            <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Technical Briefing</span>
+          </div>
+          <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none">
+            <ReactMarkdown>{loop.drill_markdown}</ReactMarkdown>
+            <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+              <h5 className="text-xs font-bold text-blue-600 uppercase mb-2">Expected Outcome</h5>
+              <p className="text-sm text-blue-800 italic">{loop.expected_output_description}</p>
+            </div>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none">
-          <ReactMarkdown>{loop.drill_markdown}</ReactMarkdown>
-          <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-lg">
-            <h5 className="text-xs font-bold text-blue-600 uppercase mb-2">Expected Outcome</h5>
-            <p className="text-sm text-blue-800 italic">{loop.expected_output_description}</p>
+
+        <div className="flex flex-col h-full bg-[#1e1e1e]">
+          <div className="p-4 bg-[#252526] border-b border-[#333] flex justify-between items-center">
+            <span className="text-xs font-bold text-slate-400 uppercase">drill_execution.py</span>
+            <div className="flex items-center gap-2">
+              {evaluationResult && (
+                <span className={clsx(
+                  "text-[10px] font-bold px-2 py-0.5 rounded uppercase",
+                  evaluationResult.pass ? "bg-pitch-green/20 text-pitch-green" : "bg-red-500/20 text-red-400"
+                )}>
+                  {evaluationResult.pass ? "PASS" : "FAIL"}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex-1">
+            <Editor
+              height="100%"
+              defaultLanguage="python"
+              theme="vs-dark"
+              value={code}
+              onChange={(v) => setCode(v || '')}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 14,
+                fontFamily: 'var(--font-mono)',
+                padding: { top: 20 },
+                scrollBeyondLastLine: false,
+              }}
+            />
+          </div>
+          <div className="p-4 bg-[#252526] border-t border-[#333] flex items-center justify-between gap-4">
+            <div className="flex-1 overflow-hidden">
+               {evaluationResult && (
+                 <p className={clsx(
+                   "text-xs truncate font-mono",
+                   evaluationResult.pass ? "text-pitch-green" : "text-red-400"
+                 )}>
+                   {evaluationResult.feedback}
+                 </p>
+               )}
+            </div>
+            <button
+              onClick={handleSubmit}
+              disabled={isEvaluating}
+              className={clsx(
+                "flex items-center gap-2 px-6 py-2 rounded-md font-black text-sm transition-all",
+                isEvaluating 
+                  ? "bg-slate-700 text-slate-400 cursor-not-allowed" 
+                  : evaluationResult?.pass 
+                    ? "bg-pitch-green text-white hover:bg-[#00a349]"
+                    : "bg-white text-deep-slate hover:bg-slate-100"
+              )}
+            >
+              {isEvaluating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> EVALUATING...
+                </>
+              ) : evaluationResult?.pass ? (
+                <>
+                  <CheckCircle className="w-4 h-4" /> DRILL COMPLETED
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4" /> SUBMIT FOR GRADING
+                </>
+              )}
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col h-full bg-[#1e1e1e]">
-        <div className="p-4 bg-[#252526] border-b border-[#333] flex justify-between items-center">
-          <span className="text-xs font-bold text-slate-400 uppercase">drill_execution.py</span>
-          <div className="flex items-center gap-2">
-            {evaluationResult && (
-              <span className={clsx(
-                "text-[10px] font-bold px-2 py-0.5 rounded uppercase",
-                evaluationResult.pass ? "bg-pitch-green/20 text-pitch-green" : "bg-red-500/20 text-red-400"
-              )}>
-                {evaluationResult.pass ? "PASS" : "FAIL"}
-              </span>
-            )}
+      {/* Logs/Console Area */}
+      <div className="bg-deep-slate rounded-xl p-6 border border-slate-800 shadow-2xl">
+        <div className="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Execution Logs / System Console</span>
+          <div className="flex gap-1">
+            <div className="w-2 h-2 rounded-full bg-red-500/50" />
+            <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
+            <div className="w-2 h-2 rounded-full bg-green-500/50" />
           </div>
         </div>
-        <div className="flex-1">
-          <Editor
-            height="100%"
-            defaultLanguage="python"
-            theme="vs-dark"
-            value={code}
-            onChange={(v) => setCode(v || '')}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 14,
-              fontFamily: 'var(--font-mono)',
-              padding: { top: 20 },
-              scrollBeyondLastLine: false,
-            }}
-          />
-        </div>
-        <div className="p-4 bg-[#252526] border-t border-[#333] flex items-center justify-between gap-4">
-          <div className="flex-1 overflow-hidden">
-             {evaluationResult && (
-               <p className={clsx(
-                 "text-xs truncate",
-                 evaluationResult.pass ? "text-pitch-green" : "text-red-400"
-               )}>
-                 {evaluationResult.feedback}
-               </p>
-             )}
-          </div>
-          <button
-            onClick={handleSubmit}
-            disabled={isEvaluating}
-            className={clsx(
-              "flex items-center gap-2 px-6 py-2 rounded-md font-black text-sm transition-all",
-              isEvaluating 
-                ? "bg-slate-700 text-slate-400 cursor-not-allowed" 
-                : evaluationResult?.pass 
-                  ? "bg-pitch-green text-white hover:bg-[#00a349]"
-                  : "bg-white text-deep-slate hover:bg-slate-100"
-            )}
-          >
-            {isEvaluating ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> EVALUATING...
-              </>
-            ) : evaluationResult?.pass ? (
-              <>
-                <CheckCircle className="w-4 h-4" /> DRILL COMPLETED
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4" /> SUBMIT FOR GRADING
-              </>
-            )}
-          </button>
+        <div className="font-mono text-sm space-y-2">
+           <div className="text-slate-500">Ready for execution...</div>
+           {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4)...</div>}
+           {evaluationResult && (
+             <div className={clsx(
+               "p-3 rounded bg-black/30 border-l-4",
+               evaluationResult.pass ? "border-pitch-green text-pitch-green" : "border-red-500 text-red-400"
+             )}>
+               <span className="font-bold">{evaluationResult.pass ? "[SUCCESS]" : "[FAILURE]"}</span> {evaluationResult.feedback}
+             </div>
+           )}
         </div>
       </div>
+
+      {/* Interview Post-Mortem */}
+      {evaluationResult?.pass && loop.interview_question && (
+        <div className="bg-white border-2 border-pitch-green rounded-xl p-8 shadow-xl animate-in slide-in-from-bottom-4 duration-700">
+           <div className="flex items-start gap-6">
+              <div className="w-16 h-16 rounded-full bg-slate-100 border-2 border-pitch-green flex items-center justify-center shrink-0">
+                 <span className="text-2xl">👔</span>
+              </div>
+              <div>
+                 <span className="text-[10px] font-black text-pitch-green uppercase tracking-widest bg-pitch-green/10 px-2 py-1 rounded">Senior Engineer Interview</span>
+                 <h4 className="mt-4 text-xl font-bold text-deep-slate italic">
+                   "{loop.interview_question}"
+                 </h4>
+                 <div className="mt-6 flex gap-4">
+                    <button className="text-xs font-bold text-slate-400 uppercase hover:text-deep-slate transition-colors">Record Answer</button>
+                    <button className="text-xs font-bold text-slate-400 uppercase hover:text-deep-slate transition-colors">View Model Response</button>
+                 </div>
+              </div>
+           </div>
+        </div>
+      )}
     </div>
   );
 }
