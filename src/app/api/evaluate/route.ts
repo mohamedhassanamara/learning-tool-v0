@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama3', // Or any other local model the user has
+        model: 'gemma4', // Updated to user-specified model
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: "Evaluate my drill execution." }
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { 
         pass: false, 
-        feedback: "The coaching staff is offline. Ensure Ollama is running locally with 'llama3' model." 
+        feedback: "The coaching staff is offline. Ensure Ollama is running locally with 'gemma4' model." 
       },
       { status: 500 }
     );
