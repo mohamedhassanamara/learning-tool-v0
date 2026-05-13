@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pitch-green: #00b853;
+  --color-deep-slate: #1e293b;
+  --color-border: #e2e8f0;
+  --color-background: #ffffff;
+  --color-foreground: #1e293b;
+  
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", "Source Code Pro", monospace;
+
+  --radius-lg: 0.5rem;
+  --radius-md: 0.375rem;
+  --radius-sm: 0.25rem;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #1e293b;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom Scrollbar for the Sports Analytics feel */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Concept Card Styling */
+.concept-card {
+  @apply bg-white border border-border rounded-lg shadow-sm p-6;
+}
