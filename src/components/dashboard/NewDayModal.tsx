@@ -34,6 +34,7 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
     initial_code: l.initial_code || 'import numpy as np\n# TODO: Implement',
     expected_output_description: l.expected_output_description || 'TBD',
     interview_question: l.interview_question || l.interview_question_topic || 'TBD',
+    widget_requirement: l.widget_requirement || l.widget_trigger || null,
     ...l
   });
 

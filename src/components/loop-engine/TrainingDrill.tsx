@@ -5,6 +5,8 @@ import Editor from '@monaco-editor/react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Loop } from '@/types';
 import { useCourseStore } from '@/store/useCourseStore';
 import { Play, CheckCircle, XCircle, Loader2, Send } from 'lucide-react';
@@ -64,10 +66,30 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
             <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Technical Briefing</span>
           </div>
-          <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none">
+          <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none prose-pre:bg-transparent prose-pre:p-0">
             <ReactMarkdown 
               remarkPlugins={[remarkMath]} 
               rehypePlugins={[rehypeKatex]}
+              components={{
+                code({ node, inline, className, children, ...props }: any) {
+                  const match = /language-(\w+)/.exec(className || '');
+                  return !inline && match ? (
+                    <SyntaxHighlighter
+                      style={vs}
+                      language={match[1]}
+                      PreTag="div"
+                      className="rounded-lg border border-slate-200 !my-6 shadow-sm"
+                      {...props}
+                    >
+                      {String(children).replace(/\n$/, '')}
+                    </SyntaxHighlighter>
+                  ) : (
+                    <code className={className} {...props}>
+                      {children}
+                    </code>
+                  );
+                }
+              }}
             >
               {loop.drill_markdown}
             </ReactMarkdown>

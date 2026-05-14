@@ -14,9 +14,9 @@ export interface Loop {
   theory_markdown: string;
   requires_mermaid?: boolean;
   mermaid_code?: string;
-  widget_trigger?: string;
-  widget_spec?: string; // New: Raw XML/JSON for the interactive lab
-  quiz?: QuizQuestion[]; // Updated: Array of questions
+  widget_requirement?: string; // Selected from local registry
+  widget_spec?: string; // Dynamic JSON/XML payload from LLM
+  quiz?: QuizQuestion; // Single rigorous question
   drill_markdown: string;
   initial_code: string;
   expected_output_description: string;

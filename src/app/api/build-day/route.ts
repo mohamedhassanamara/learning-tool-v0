@@ -32,66 +32,77 @@ export async function POST(req: Request) {
     const topic = dayBlueprint.topic;
     const concept = loop.concept;
     const analogy = loop.football_analogy;
+    const theoryFocus = loop.theory_focus || concept;
+    const widgetRequirement = loop.widget_requirement || concept;
+    const codeChallengeObjective = loop.code_challenge_objective || concept;
+    const initialCodeSkeleton = loop.initial_code || "";
 
     // Call 1: The Tactical Briefing
     const briefingPrompt = `
-      You are an Expert AI Engineering Tutor. Your task is to generate the 'Tactical Briefing' (Theory) for a specific concept. 
-      You must explain the concept deeply using a strict Football (Soccer) analogy. Provide real-world production use cases. 
-      Output STRICTLY in Markdown. Use LaTeX for any mathematical formulas using $ for inline and $$ for block equations. 
-      Do NOT generate quizzes or code here.
-      
-      TOPIC: ${topic}
+      You are an Elite AI Engineering Tutor. Your task is to generate the 'Tactical Briefing' for a specific machine learning concept. You MUST structure your response strictly using the sequence of headers below. Use a highly detailed, professional Football (Soccer) analogy.
+
+      REQUIRED STRUCTURE:
+      ### 🏟️ Kickoff: Match Preview
+      (A welcoming, engaging 2-sentence introduction setting the stage for what we will learn today and why it matters).
+
+      ### 🧠 The Tactical Board: Theory & Mechanics
+      (Deep, rigorous explanation of the core concept. Use LaTeX for all mathematical formulas: use $ for inline and $$ for display equations).
+
+      ### ⚽ The Football Analogy
+      (A grounded, professional football analogy mapping the theory to a pitch scenario).
+
+      ### 💻 Playbook Implementation
+      (Provide clean, well-commented Python/NumPy/PyTorch code snippets demonstrating exactly how this concept is implemented in practice. Explain the syntax line-by-line. This is an example, NOT an exercise, so provide the complete, working snippet).
+
+      ### 🏭 Production Pitch: Real-World Use Cases
+      (A markdown table detailing 3 real-world, non-football industry applications of this concept. Format as a proper markdown table with columns: Industry | Application | Technical Impact).
+
+      ### ⏱️ Full-Time Whistle
+      (A punchy, 1-sentence concluding thought to wrap up the briefing).
+
+      TONE: Direct, authoritative, and insightful. Do not use robotic bullet points unless necessary. Output STRICTLY in Markdown.
+
       CONCEPT: ${concept}
-      FOOTBALL ANALOGY REQUIREMENT: ${analogy}
+      FOOTBALL ANALOGY: ${analogy}
+      THEORY FOCUS: ${theoryFocus}
     `;
 
-    // Call 2: The Knowledge Check (JSON Enforcement)
+    // Call 2: The Knowledge Check
     const quizPrompt = `
-      You are an Expert AI Engineering Tutor. Based on the concept '${concept}' explained with the analogy '${analogy}', generate a 3-question Multiple Choice Quiz. 
-      You MUST output your response STRICTLY as a valid JSON array of objects. Do not wrap it in markdown blockquotes. 
-      Schema: [{ "question": "...", "options": ["A", "B", "C", "D"], "correct_index": 1, "explanation": "..." }]
+      You are an Elite AI Engineering Tutor. Generate exactly ONE rigorous multiple-choice question based on the concept provided. You MUST output your response STRICTLY as a valid JSON object. Do not wrap it in markdown blockquotes or add conversational text. The JSON must exactly match this schema: { "question": "...", "options": ["A", "B", "C", "D"], "correct_index": 1, "explanation": "..." }.
+      
+      CONCEPT: ${concept}
     `;
 
-    // Call 3: The Interactive Lab (Widget Generation)
+    // Call 3: The Interactive Lab (The Core Fix)
     const widgetPrompt = `
-      You are an Expert Visual Educator. Generate an interactive widget specification for the concept '${concept}'. 
-      You MUST output STRICTLY using the <GenerateWidget height='600px'> XML tag containing a fenced \`\`\`json code block. 
-      Do NOT output any conversational text. 
-      
-      THE JSON SCHEMA IS STRICT:
-      {
-        "title": "Widget Title",
-        "description": "Short explanation of what to interact with",
-        "controls": [
-          { "id": "val1", "label": "Label Name", "min": 0, "max": 100, "step": 1, "defaultValue": 50 }
-        ],
-        "metrics": [
-          { "label": "Output Name", "formula": "val1 * 0.5" }
-        ],
-        "chart": {
-          "type": "bar | line",
-          "xAxisLabel": "X Axis",
-          "yAxisLabel": "Y Axis",
-          "dataFormula": "[{ 'x': 1, 'y': val1 * 1 }, { 'x': 2, 'y': val1 * 1.5 }]"
-        }
-      }
-      
-      Structure:
-      <GenerateWidget height='600px'>
+      You are an Expert Visual UI Architect. Your task is to generate the JSON configuration for an interactive educational widget based on the provided concept. You MUST output STRICTLY using the <GenerateWidget component_placeholder_id="im_87cb6cfce297539d"> XML tag containing a fenced JSON code block. Do NOT output any conversational text. The JSON must define the interactive controls (sliders, toggles) and the visualization logic.
+
+      Format Requirement:
+      <GenerateWidget component_placeholder_id="im_a92ebc0230982780" height="600px">
       \`\`\`json
-      { ... }
+      {
+        "widgetTitle": "...",
+        "educationalGoal": "...",
+        "controls": [{"type": "slider", "label": "...", "variable": "...", "min": 0, "max": 1, "step": 0.1}],
+        "visualizationLogic": "Describe exactly how the canvas should react when controls change."
+      }
       \`\`\`
       </GenerateWidget>
+      
+      CONCEPT: ${concept}
+      WIDGET REQUIREMENT: ${widgetRequirement}
     `;
 
     // Call 4: The Training Drill & Interview
     const drillPrompt = `
-      You are a Senior Staff Software Engineer. Generate a coding drill for the concept '${concept}'. 
-      Output format: 
-      1. A brief markdown explanation of the algorithmic task. 
-      2. A Python code block with complex, algorithmic TODO comments (do not just ask for syntax, ask for logic). 
-      3. Below the code block, write the header '### Senior Interview Question' followed by a single, highly rigorous interview question. 
-      The answer must be 5-7 lines max, written in a conversational, human engineering voice.
+      You are a Senior Staff Software Engineer evaluating a junior dev. Generate a coding drill for the provided concept. Output format:
+      1. A brief markdown explanation of the algorithmic task.
+      2. A Python code block. I will provide a code skeleton; you must fill in the explanation of the TODOs but leave the actual code blank for the user to solve.
+      3. Below the code block, write the header '### Senior Interview Question' followed by a single, highly rigorous technical interview question based on the concept. The answer must be 5-7 lines max, written in a conversational, human engineering voice. Do not use AI-sounding bullet points.
+      
+      CODE CHALLENGE OBJECTIVE: ${codeChallengeObjective}
+      CODE SKELETON: ${initialCodeSkeleton}
     `;
 
     const [briefing, quizRaw, widgetSpec, drillRaw] = await Promise.all([
@@ -102,7 +113,7 @@ export async function POST(req: Request) {
     ]);
 
     // Parsing Quiz
-    let quiz = [];
+    let quiz = null;
     try {
       const cleanedQuiz = quizRaw.replace(/```json/g, '').replace(/```/g, '').trim();
       quiz = JSON.parse(cleanedQuiz);
