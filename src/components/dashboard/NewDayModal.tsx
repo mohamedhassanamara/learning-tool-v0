@@ -1,0 +1,193 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useCourseStore } from '@/store/useCourseStore';
+import { DayBlueprint, Loop } from '@/types';
+import { X, Loader2, Sparkles } from 'lucide-react';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+interface NewDayModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
+  const { curriculum, updateCurriculum } = useCourseStore();
+  const [jsonInput, setJsonInput] = useState('');
+  const [isBuilding, setIsBuilding] = useState(false);
+  const [error, setError] = useState('');
+  const [progressInfo, setProgressInfo] = useState({ current: 0, total: 0 });
+
+  if (!isOpen) return null;
+
+  const sanitizeLoop = (l: any, index: number): Loop => ({
+    loop_id: l.loop_id || l.loop_number || (index + 1),
+    concept: l.concept || 'Undefined Concept',
+    football_analogy: l.football_analogy || 'TBD',
+    theory_markdown: l.theory_markdown || l.theory_focus || 'Content pending generation...',
+    drill_markdown: l.drill_markdown || l.code_challenge_objective || 'Challenge pending...',
+    initial_code: l.initial_code || 'import numpy as np\n# TODO: Implement',
+    expected_output_description: l.expected_output_description || 'TBD',
+    interview_question: l.interview_question || l.interview_question_topic || 'TBD',
+    ...l
+  });
+
+  const handleSubmit = async () => {
+    try {
+      setIsBuilding(true);
+      setError('');
+      
+      const parsed = JSON.parse(jsonInput);
+      
+      if (!parsed.day || !parsed.topic || !Array.isArray(parsed.loops)) {
+        throw new Error('Invalid Day JSON structure. Must have day, topic, and loops.');
+      }
+
+      const totalLoops = parsed.loops.length;
+      setProgressInfo({ current: 0, total: totalLoops });
+
+      const dayId = `day-${parsed.day}-${Date.now()}`;
+      const folderId = curriculum.folders[0]?.id || null;
+      
+      const hydratedLoops: Loop[] = [];
+
+      // Generate each loop one by one
+      for (let i = 0; i < totalLoops; i++) {
+        const loopSkeleton = sanitizeLoop(parsed.loops[i], i);
+        setProgressInfo({ current: i + 1, total: totalLoops });
+
+        try {
+          const response = await fetch('/api/build-day', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              dayBlueprint: { topic: parsed.topic }, 
+              singleLoop: loopSkeleton 
+            }),
+          });
+
+          if (response.ok) {
+            const hydratedLoop = await response.json();
+            hydratedLoops.push(hydratedLoop);
+          } else {
+            console.warn(`Hydration failed for loop ${i + 1}, using skeleton.`);
+            hydratedLoops.push(loopSkeleton);
+          }
+        } catch (e) {
+          console.error(`Hydration error for loop ${i + 1}:`, e);
+          hydratedLoops.push(loopSkeleton);
+        }
+      }
+
+      const finalDay: DayBlueprint = {
+        id: dayId,
+        folderId,
+        ...parsed,
+        loops: hydratedLoops
+      };
+
+      const newCurriculum = {
+        ...curriculum,
+        days: [...curriculum.days, finalDay]
+      };
+
+      await updateCurriculum(newCurriculum);
+      onClose();
+      setJsonInput('');
+    } catch (e: any) {
+      setError(e.message || 'Failed to parse JSON');
+    } finally {
+      setIsBuilding(false);
+      setProgressInfo({ current: 0, total: 0 });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+        <div className="p-6 border-b border-border flex items-center justify-between">
+          <h2 className="text-xl font-bold text-deep-slate flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-pitch-green" />
+            Import & Tactical Builder
+          </h2>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+            <X className="w-5 h-5 text-slate-500" />
+          </button>
+        </div>
+
+        <div className="p-6 flex-1 overflow-y-auto space-y-4">
+          {!isBuilding ? (
+            <>
+              <p className="text-sm text-slate-600">
+                Paste the blueprint. Our <strong>Sequential Builder</strong> will generate each tactical loop one by one to ensure maximum reliability and depth.
+              </p>
+              
+              <textarea
+                value={jsonInput}
+                onChange={(e) => setJsonInput(e.target.value)}
+                placeholder='{ "day": 3, "topic": "...", "loops": [...] }'
+                className="w-full h-96 p-4 font-mono text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-pitch-green focus:border-transparent outline-none resize-none bg-slate-50"
+              />
+            </>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-20 space-y-6">
+              <div className="relative">
+                <div className="w-24 h-24 border-4 border-slate-100 border-t-pitch-green rounded-full animate-spin" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-sm font-black text-pitch-green">
+                    {Math.round((progressInfo.current / progressInfo.total) * 100)}%
+                  </span>
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-bold text-deep-slate uppercase tracking-tighter">
+                  Hydrating Tactical Loop {progressInfo.current} / {progressInfo.total}
+                </h3>
+                <p className="text-xs text-slate-500 mt-2 font-medium">Processing sequential tactical expansion via Ollama...</p>
+                <div className="mt-6 flex gap-1 justify-center">
+                  {Array.from({ length: progressInfo.total }).map((_, i) => (
+                    <div 
+                      key={i} 
+                      className={cn(
+                        "w-2 h-2 rounded-full transition-all duration-500",
+                        i < progressInfo.current ? "bg-pitch-green scale-110" : "bg-slate-200"
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-md">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {!isBuilding && (
+          <div className="p-6 border-t border-border flex justify-end gap-3">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 rounded-md transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              className="px-6 py-2 text-sm font-semibold text-white bg-pitch-green hover:bg-pitch-green/90 rounded-md shadow-lg shadow-pitch-green/20 transition-all flex items-center gap-2"
+            >
+              START SEQUENTIAL BUILD
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

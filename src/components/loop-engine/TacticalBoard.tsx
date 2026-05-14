@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 import mermaid from 'mermaid';
 import { Loop } from '@/types';
 import { ChevronRight } from 'lucide-react';
@@ -49,7 +51,12 @@ export function TacticalBoard({ loop, onComplete }: TacticalBoardProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
       <div className="concept-card prose prose-slate max-w-none prose-headings:text-deep-slate prose-headings:font-black prose-headings:uppercase prose-headings:tracking-tight">
-        <ReactMarkdown>{loop.theory_markdown}</ReactMarkdown>
+        <ReactMarkdown 
+          remarkPlugins={[remarkMath]} 
+          rehypePlugins={[rehypeKatex]}
+        >
+          {loop.theory_markdown}
+        </ReactMarkdown>
         
         <WidgetRegistry trigger={loop.widget_trigger} />
         

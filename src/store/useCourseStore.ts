@@ -1,23 +1,60 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CourseStore, DayBlueprint, DayStatus } from '@/types';
+import { CourseStore, DayBlueprint, DayStatus, Curriculum } from '@/types';
 
 export const useCourseStore = create<CourseStore>()(
   persist(
     (set, get) => ({
-      blueprint: [],
+      curriculum: { folders: [], days: [] },
       progress: {
-        completedDays: [],
+        completedDayIds: [],
         completedLoops: {},
-        activeDay: 1,
+        activeDayId: 'day-1',
         activeLoop: 1,
       },
 
-      setBlueprint: (blueprint: DayBlueprint[]) => set({ blueprint }),
+      fetchCurriculum: async () => {
+        try {
+          const res = await fetch('/api/curriculum');
+          const data = await res.json();
+          set({ curriculum: data });
+          
+          // Fallback to first day if current activeDayId is missing from new curriculum
+          const currentProgress = get().progress;
+          const activeDayId = currentProgress?.activeDayId;
+          
+          if (data.days.length > 0 && (!activeDayId || !data.days.find((d: any) => d.id === activeDayId))) {
+            set((state) => ({
+              progress: { 
+                ...state.progress, 
+                activeDayId: data.days[0].id,
+                completedDayIds: state.progress?.completedDayIds || [],
+                completedLoops: state.progress?.completedLoops || {},
+                activeLoop: state.progress?.activeLoop || 1
+              }
+            }));
+          }
+        } catch (error) {
+          console.error('Failed to fetch curriculum:', error);
+        }
+      },
 
-      setActiveDay: (day: number) => {
+      updateCurriculum: async (curriculum: Curriculum) => {
+        try {
+          await fetch('/api/curriculum', {
+            method: 'POST',
+            body: JSON.stringify(curriculum),
+            headers: { 'Content-Type': 'application/json' },
+          });
+          set({ curriculum });
+        } catch (error) {
+          console.error('Failed to update curriculum:', error);
+        }
+      },
+
+      setActiveDay: (dayId: string) => {
         set((state) => ({
-          progress: { ...state.progress, activeDay: day, activeLoop: 1 },
+          progress: { ...state.progress, activeDayId: dayId, activeLoop: 1 },
         }));
       },
 
@@ -27,58 +64,69 @@ export const useCourseStore = create<CourseStore>()(
         }));
       },
 
-      completeLoop: (day: number, loopId: number) => {
+      completeLoop: (dayId: string, loopId: number) => {
         set((state) => {
-          const dayLoops = state.progress.completedLoops[day] || [];
+          const dayLoops = state.progress?.completedLoops?.[dayId] || [];
           if (dayLoops.includes(loopId)) return state;
 
           const updatedLoops = {
-            ...state.progress.completedLoops,
-            [day]: [...dayLoops, loopId],
+            ...(state.progress?.completedLoops || {}),
+            [dayId]: [...dayLoops, loopId],
           };
 
-          const dayBlueprint = state.blueprint.find((d) => d.day === day);
+          const dayBlueprint = state.curriculum.days.find((d) => d.id === dayId);
           const totalLoops = dayBlueprint?.loops.length || 0;
-          const isDayComplete = updatedLoops[day].length === totalLoops;
+          const isDayComplete = updatedLoops[dayId].length === totalLoops;
 
-          let updatedCompletedDays = state.progress.completedDays;
-          if (isDayComplete && !updatedCompletedDays.includes(day)) {
-            updatedCompletedDays = [...updatedCompletedDays, day];
+          let updatedCompletedDayIds = state.progress?.completedDayIds || [];
+          if (isDayComplete && !updatedCompletedDayIds.includes(dayId)) {
+            updatedCompletedDayIds = [...updatedCompletedDayIds, dayId];
           }
 
           return {
             progress: {
               ...state.progress,
               completedLoops: updatedLoops,
-              completedDays: updatedCompletedDays,
+              completedDayIds: updatedCompletedDayIds,
+              activeDayId: state.progress?.activeDayId || 'day-1',
+              activeLoop: state.progress?.activeLoop || 1
             },
           };
         });
       },
 
-      completeDay: (day: number) => {
+      completeDay: (dayId: string) => {
         set((state) => {
-          if (state.progress.completedDays.includes(day)) return state;
+          const completedDayIds = state.progress?.completedDayIds || [];
+          if (completedDayIds.includes(dayId)) return state;
           return {
             progress: {
               ...state.progress,
-              completedDays: [...state.progress.completedDays, day],
+              completedDayIds: [...completedDayIds, dayId],
+              activeDayId: state.progress?.activeDayId || 'day-1',
+              activeLoop: state.progress?.activeLoop || 1,
+              completedLoops: state.progress?.completedLoops || {}
             },
           };
         });
       },
 
-      getDayStatus: (day: number): DayStatus => {
-        const { completedDays, activeDay } = get().progress;
+      getDayStatus: (dayId: string): DayStatus => {
+        const progress = get().progress;
+        if (!progress) return 'Available';
+
+        const completedDayIds = progress.completedDayIds || [];
+        const activeDayId = progress.activeDayId;
         
-        if (completedDays.includes(day)) return 'Mastered';
-        if (day === activeDay) return 'In-Progress';
+        if (completedDayIds.includes(dayId)) return 'Mastered';
+        if (dayId === activeDayId) return 'In-Progress';
         
         return 'Available';
       },
     }),
     {
       name: 'ai-masterclass-storage',
+      partialize: (state) => ({ progress: state.progress }),
     }
   )
 );

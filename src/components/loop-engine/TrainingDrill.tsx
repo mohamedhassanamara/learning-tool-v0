@@ -3,9 +3,11 @@
 import React, { useState } from 'react';
 import Editor from '@monaco-editor/react';
 import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 import { Loop } from '@/types';
 import { useCourseStore } from '@/store/useCourseStore';
-import { Play, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Play, CheckCircle, XCircle, Loader2, Send } from 'lucide-react';
 import { clsx } from 'clsx';
 
 interface TrainingDrillProps {
@@ -17,6 +19,9 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
   const [code, setCode] = useState(loop.initial_code);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<{ pass: boolean; feedback: string } | null>(null);
+  const [interviewAnswer, setInterviewAnswer] = useState('');
+  const [isInterviewSubmitted, setIsInterviewSubmitted] = useState(false);
+  
   const { completeLoop, progress } = useCourseStore();
 
   const handleSubmit = async () => {
@@ -37,7 +42,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
       setEvaluationResult(result);
 
       if (result.pass) {
-        completeLoop(progress.activeDay, loop.loop_id);
+        // We don't complete the loop yet, wait for interview
       }
     } catch (error) {
       console.error('Evaluation failed:', error);
@@ -45,6 +50,11 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
     } finally {
       setIsEvaluating(false);
     }
+  };
+
+  const handleCompleteLoop = () => {
+    completeLoop(progress.activeDayId, loop.loop_id);
+    onComplete();
   };
 
   return (
@@ -55,7 +65,12 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
             <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Technical Briefing</span>
           </div>
           <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none">
-            <ReactMarkdown>{loop.drill_markdown}</ReactMarkdown>
+            <ReactMarkdown 
+              remarkPlugins={[remarkMath]} 
+              rehypePlugins={[rehypeKatex]}
+            >
+              {loop.drill_markdown}
+            </ReactMarkdown>
             <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-lg">
               <h5 className="text-xs font-bold text-blue-600 uppercase mb-2">Expected Outcome</h5>
               <p className="text-sm text-blue-800 italic">{loop.expected_output_description}</p>
@@ -104,77 +119,113 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                  </p>
                )}
             </div>
-            <button
-              onClick={handleSubmit}
-              disabled={isEvaluating}
-              className={clsx(
-                "flex items-center gap-2 px-6 py-2 rounded-md font-black text-sm transition-all",
-                isEvaluating 
-                  ? "bg-slate-700 text-slate-400 cursor-not-allowed" 
-                  : evaluationResult?.pass 
-                    ? "bg-pitch-green text-white hover:bg-[#00a349]"
+            {!evaluationResult?.pass && (
+              <button
+                onClick={handleSubmit}
+                disabled={isEvaluating}
+                className={clsx(
+                  "flex items-center gap-2 px-6 py-2 rounded-md font-black text-sm transition-all",
+                  isEvaluating 
+                    ? "bg-slate-700 text-slate-400 cursor-not-allowed" 
                     : "bg-white text-deep-slate hover:bg-slate-100"
-              )}
-            >
-              {isEvaluating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> EVALUATING...
-                </>
-              ) : evaluationResult?.pass ? (
-                <>
-                  <CheckCircle className="w-4 h-4" /> DRILL COMPLETED
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4" /> SUBMIT FOR GRADING
-                </>
-              )}
-            </button>
+                )}
+              >
+                {isEvaluating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> EVALUATING...
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4" /> SUBMIT FOR GRADING
+                  </>
+                )}
+              </button>
+            )}
+            {evaluationResult?.pass && (
+              <div className="flex items-center gap-2 px-4 py-2 bg-pitch-green/10 text-pitch-green rounded-md font-black text-xs uppercase">
+                <CheckCircle className="w-4 h-4" /> Code Verified
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Logs/Console Area */}
-      <div className="bg-deep-slate rounded-xl p-6 border border-slate-800 shadow-2xl">
-        <div className="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Execution Logs / System Console</span>
-          <div className="flex gap-1">
-            <div className="w-2 h-2 rounded-full bg-red-500/50" />
-            <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
-            <div className="w-2 h-2 rounded-full bg-green-500/50" />
+      {!evaluationResult?.pass && (
+        <div className="bg-deep-slate rounded-xl p-6 border border-slate-800 shadow-2xl">
+          <div className="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Execution Logs / System Console</span>
+            <div className="flex gap-1">
+              <div className="w-2 h-2 rounded-full bg-red-500/50" />
+              <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
+              <div className="w-2 h-2 rounded-full bg-green-500/50" />
+            </div>
+          </div>
+          <div className="font-mono text-sm space-y-2">
+            <div className="text-slate-500">Ready for execution...</div>
+            {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4)...</div>}
+            {evaluationResult && (
+              <div className={clsx(
+                "p-3 rounded bg-black/30 border-l-4",
+                evaluationResult.pass ? "border-pitch-green text-pitch-green" : "border-red-500 text-red-400"
+              )}>
+                <span className="font-bold">{evaluationResult.pass ? "[SUCCESS]" : "[FAILURE]"}</span> {evaluationResult.feedback}
+              </div>
+            )}
           </div>
         </div>
-        <div className="font-mono text-sm space-y-2">
-           <div className="text-slate-500">Ready for execution...</div>
-           {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4)...</div>}
-           {evaluationResult && (
-             <div className={clsx(
-               "p-3 rounded bg-black/30 border-l-4",
-               evaluationResult.pass ? "border-pitch-green text-pitch-green" : "border-red-500 text-red-400"
-             )}>
-               <span className="font-bold">{evaluationResult.pass ? "[SUCCESS]" : "[FAILURE]"}</span> {evaluationResult.feedback}
-             </div>
-           )}
-        </div>
-      </div>
+      )}
 
       {/* Interview Post-Mortem */}
       {evaluationResult?.pass && loop.interview_question && (
         <div className="bg-white border-2 border-pitch-green rounded-xl p-8 shadow-xl animate-in slide-in-from-bottom-4 duration-700">
-           <div className="flex items-start gap-6">
-              <div className="w-16 h-16 rounded-full bg-slate-100 border-2 border-pitch-green flex items-center justify-center shrink-0">
-                 <span className="text-2xl">👔</span>
+           <div className="flex flex-col gap-6">
+              <div className="flex items-start gap-6">
+                <div className="w-16 h-16 rounded-full bg-slate-100 border-2 border-pitch-green flex items-center justify-center shrink-0">
+                  <span className="text-2xl">👔</span>
+                </div>
+                <div className="flex-1">
+                  <span className="text-[10px] font-black text-pitch-green uppercase tracking-widest bg-pitch-green/10 px-2 py-1 rounded">Senior Engineer Interview Phase</span>
+                  <h4 className="mt-4 text-xl font-bold text-deep-slate italic leading-relaxed">
+                    "{loop.interview_question}"
+                  </h4>
+                </div>
               </div>
-              <div>
-                 <span className="text-[10px] font-black text-pitch-green uppercase tracking-widest bg-pitch-green/10 px-2 py-1 rounded">Senior Engineer Interview</span>
-                 <h4 className="mt-4 text-xl font-bold text-deep-slate italic">
-                   "{loop.interview_question}"
-                 </h4>
-                 <div className="mt-6 flex gap-4">
-                    <button className="text-xs font-bold text-slate-400 uppercase hover:text-deep-slate transition-colors">Record Answer</button>
-                    <button className="text-xs font-bold text-slate-400 uppercase hover:text-deep-slate transition-colors">View Model Response</button>
-                 </div>
-              </div>
+
+              {!isInterviewSubmitted ? (
+                <div className="space-y-4">
+                  <textarea
+                    value={interviewAnswer}
+                    onChange={(e) => setInterviewAnswer(e.target.value)}
+                    placeholder="Provide your high-level architectural reasoning here..."
+                    className="w-full h-32 p-4 border border-slate-200 rounded-lg focus:ring-2 focus:ring-pitch-green focus:border-transparent outline-none resize-none bg-slate-50 text-sm"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      onClick={() => setIsInterviewSubmitted(true)}
+                      disabled={interviewAnswer.length < 10}
+                      className="flex items-center gap-2 px-8 py-3 bg-deep-slate text-white rounded-lg font-black text-sm uppercase hover:bg-slate-800 disabled:opacity-50 transition-all shadow-lg"
+                    >
+                      SUBMIT INTERVIEW RESPONSE <Send className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6 animate-in fade-in duration-500">
+                   <div className="p-4 bg-slate-50 rounded-lg border border-slate-100">
+                      <h5 className="text-[10px] font-black text-slate-400 uppercase mb-2">Your Response</h5>
+                      <p className="text-slate-600 text-sm italic">"{interviewAnswer}"</p>
+                   </div>
+                   <div className="flex justify-center">
+                      <button
+                        onClick={handleCompleteLoop}
+                        className="group flex items-center gap-3 px-12 py-4 bg-pitch-green text-white rounded-full font-black text-lg uppercase hover:scale-105 active:scale-95 transition-all shadow-xl shadow-pitch-green/20"
+                      >
+                        MASTER LOOP COMPLETED <CheckCircle className="w-6 h-6 group-hover:rotate-12 transition-transform" />
+                      </button>
+                   </div>
+                </div>
+              )}
            </div>
         </div>
       )}

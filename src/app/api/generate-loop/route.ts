@@ -18,8 +18,8 @@ export async function POST(req: Request) {
       1. TACTICAL BRIEFING (Theory): Use deep football analogies to explain complex AI concepts.
       2. KNOWLEDGE CHECK (Quiz): Generate a challenging Multiple-Choice Quiz with 4 options and 1 correct answer.
       3. INTERACTIVE LAB: Suggest a 'widget_trigger' ID for a visualization (e.g., 'gradient_descent_pitch').
-      4. TRAINING DRILL (Code): Provide a Python coding task that requires algorithmic thinking, handling edge cases, or optimization. No trivial assignments.
-      5. INTERVIEW POST-MORTEM: Generate one high-level "Senior Engineer" interview question related to this concept's implementation at scale.
+      4. TRAINING DRILL (Code): Provide a Python coding task that requires algorithmic thinking, optimization, or handling complex data structures. The TODO should not be a basic syntax filler. It must require the student to implement a logic flow, handle edge cases (e.g., empty tensors, nan values), or optimize a specific calculation.
+      5. INTERVIEW POST-MORTEM: Generate one high-level, text-based "Senior Engineer" interview question that probes deep architectural understanding or system-wide implications of the concept.
 
       RESPONSE FORMAT (STRICT JSON ONLY):
       {

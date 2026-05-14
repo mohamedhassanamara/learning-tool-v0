@@ -5,13 +5,13 @@ import { useCourseStore } from '@/store/useCourseStore';
 import { Target, Shield, Trophy } from 'lucide-react';
 
 export function GamePlan() {
-  const { blueprint, progress } = useCourseStore();
-  
-  const activeDayBlueprint = blueprint.find((d) => d.day === progress.activeDay);
+  const { curriculum, progress } = useCourseStore();
+  const activeDayBlueprint = curriculum.days.find((d) => d.id === progress.activeDayId);
+
   
   if (!activeDayBlueprint) return null;
 
-  const completedLoopsCount = (progress.completedLoops[progress.activeDay] || []).length;
+  const completedLoopsCount = (progress.completedLoops[progress.activeDayId] || []).length;
   const totalLoops = activeDayBlueprint.loops.length;
   const progressPercentage = (completedLoopsCount / totalLoops) * 100;
 

@@ -1,5 +1,12 @@
 export type LoopStatus = 'locked' | 'active' | 'completed';
 
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+}
+
 export interface Loop {
   loop_id: number;
   concept: string;
@@ -8,18 +15,22 @@ export interface Loop {
   requires_mermaid?: boolean;
   mermaid_code?: string;
   widget_trigger?: string;
-  quiz?: {
-    question: string;
-    options: string[];
-    answer: string;
-  };
+  widget_spec?: string; // New: Raw XML/JSON for the interactive lab
+  quiz?: QuizQuestion[]; // Updated: Array of questions
   drill_markdown: string;
   initial_code: string;
   expected_output_description: string;
   interview_question?: string;
 }
 
+export interface Folder {
+  id: string;
+  name: string;
+}
+
 export interface DayBlueprint {
+  id: string;
+  folderId: string | null;
   day: number;
   phase: number;
   topic: string;
@@ -27,26 +38,32 @@ export interface DayBlueprint {
   loops: Loop[];
 }
 
+export interface Curriculum {
+  folders: Folder[];
+  days: DayBlueprint[];
+}
+
 export type DayStatus = 'Available' | 'In-Progress' | 'Mastered';
 
 export interface CourseProgress {
-  completedDays: number[];
-  completedLoops: Record<number, number[]>; // day -> array of loop_ids
-  activeDay: number;
+  completedDayIds: string[];
+  completedLoops: Record<string, number[]>; // dayId -> array of loop_ids
+  activeDayId: string;
   activeLoop: number;
 }
 
 export interface CourseStore {
-  blueprint: DayBlueprint[];
+  curriculum: Curriculum;
   progress: CourseProgress;
   
   // Actions
-  setBlueprint: (blueprint: DayBlueprint[]) => void;
-  setActiveDay: (day: number) => void;
+  fetchCurriculum: () => Promise<void>;
+  updateCurriculum: (curriculum: Curriculum) => Promise<void>;
+  setActiveDay: (dayId: string) => void;
   setActiveLoop: (loopId: number) => void;
-  completeLoop: (day: number, loopId: number) => void;
-  completeDay: (day: number) => void;
+  completeLoop: (dayId: string, loopId: number) => void;
+  completeDay: (dayId: string) => void;
   
   // Getters
-  getDayStatus: (day: number) => DayStatus;
+  getDayStatus: (dayId: string) => DayStatus;
 }
