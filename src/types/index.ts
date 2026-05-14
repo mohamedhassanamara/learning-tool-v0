@@ -16,7 +16,7 @@ export interface Loop {
   mermaid_code?: string;
   widget_requirement?: string; // Selected from local registry
   widget_spec?: string; // Dynamic JSON/XML payload from LLM
-  quiz?: QuizQuestion; // Single rigorous question
+  quiz?: QuizQuestion[]; // Array of 3 rigorous questions
   drill_markdown: string;
   initial_code: string;
   expected_output_description: string;

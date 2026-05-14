@@ -69,7 +69,26 @@ export async function POST(req: Request) {
 
     // Call 2: The Knowledge Check
     const quizPrompt = `
-      You are an Elite AI Engineering Tutor. Generate exactly ONE rigorous multiple-choice question based on the concept provided. You MUST output your response STRICTLY as a valid JSON object. Do not wrap it in markdown blockquotes or add conversational text. The JSON must exactly match this schema: { "question": "...", "options": ["A", "B", "C", "D"], "correct_index": 1, "explanation": "..." }.
+      You are an Elite AI Engineering Tutor. Generate exactly THREE multiple-choice questions based on the tactical briefing just provided. You MUST output your response STRICTLY as a valid JSON array of 3 objects. Do not wrap it in markdown blockquotes or add conversational text.
+
+      QUESTION CRITERIA:
+      - Question 1: Must test the deep mathematical theory or core mechanics.
+      - Question 2: Must test the practical application using the Football Analogy.
+      - Question 3: Must test the Code Implementation/Syntax based on the Python snippets shown in the briefing.
+
+      STRICT JSON SCHEMA:
+      [
+        {
+          "question": "Use LaTeX ($) for math here...",
+          "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
+          "correct_index": 1,
+          "explanation": "Why this is correct..."
+        },
+        { ... },
+        { ... }
+      ]
+
+      Ensure all LaTeX is properly escaped for JSON parsing.
       
       CONCEPT: ${concept}
     `;
