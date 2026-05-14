@@ -21,7 +21,7 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
   const [jsonInput, setJsonInput] = useState('');
   const [isBuilding, setIsBuilding] = useState(false);
   const [error, setError] = useState('');
-  const [progressInfo, setProgressInfo] = useState({ current: 0, total: 0 });
+  const [progressInfo, setProgressInfo] = useState({ current: 0, total: 0, status: '' });
 
   if (!isOpen) return null;
 
@@ -37,6 +37,8 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
     widget_requirement: (l.widget_requirement as string) || (l.widget_trigger as string) || null,
     ...l
   } as Loop);
+
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
   const fetchWithRetry = async (fn: () => Promise<Response>, retries = 3): Promise<any> => {
     for (let i = 0; i < retries; i++) {
@@ -89,18 +91,28 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
           if (response.ok) {
             let hydratedLoop = await response.json();
             
+            // COOLDOWN after main loop generation
+            setProgressInfo(prev => ({ ...prev, status: 'Cooling down (30s)...' }));
+            await sleep(30000);
+            
             // Call 2: Build the widget in 3 sequential/parallel steps
             const widgetRequirement = loopSkeleton.widget_requirement || loopSkeleton.concept;
             
             try {
               // Step 3A: HTML
+              setProgressInfo(prev => ({ ...prev, status: 'Architecting Widget HTML...' }));
               const { content: htmlCode } = await fetchWithRetry(() => fetch('/api/build-widget', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ task: 'html', widgetRequirement }),
               }));
 
+              // COOLDOWN after HTML
+              setProgressInfo(prev => ({ ...prev, status: 'Cooling down (30s)...' }));
+              await sleep(30000);
+
               // Step 3B & 3C: CSS and JS in parallel
+              setProgressInfo(prev => ({ ...prev, status: 'Engineering Widget CSS & JS...' }));
               const [cssData, jsData] = await Promise.all([
                 fetchWithRetry(() => fetch('/api/build-widget', {
                   method: 'POST',
@@ -151,6 +163,12 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
             }
 
             hydratedLoops.push(hydratedLoop);
+            
+            // COOLDOWN after full loop completion
+            if (i < totalLoops - 1) {
+              setProgressInfo(prev => ({ ...prev, status: 'Final cooldown before next loop (30s)...' }));
+              await sleep(30000);
+            }
           } else {
             console.warn(`Hydration failed for loop ${i + 1}, using skeleton.`);
             hydratedLoops.push(loopSkeleton);
@@ -225,7 +243,10 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
                 <h3 className="text-lg font-bold text-deep-slate uppercase tracking-tighter">
                   Hydrating Tactical Loop {progressInfo.current} / {progressInfo.total}
                 </h3>
-                <p className="text-xs text-slate-500 mt-2 font-medium">Processing sequential tactical expansion via Ollama...</p>
+                <p className="text-xs text-slate-500 mt-2 font-black uppercase tracking-widest text-pitch-green">
+                  {progressInfo.status || 'Processing tactical expansion...'}
+                </p>
+                <p className="text-[10px] text-slate-400 mt-1 font-medium">Stabilizing LLM Context via Sequential Deployment</p>
                 <div className="mt-6 flex gap-1 justify-center">
                   {Array.from({ length: progressInfo.total }).map((_, i) => (
                     <div 

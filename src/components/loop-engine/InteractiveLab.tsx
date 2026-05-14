@@ -30,6 +30,8 @@ export function InteractiveLab({ loop, dayId, onComplete }: InteractiveLabProps)
     }
   };
 
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
   useEffect(() => {
     const generateWidget = async () => {
       if (rawHtml || isGenerating) return;
@@ -45,6 +47,10 @@ export function InteractiveLab({ loop, dayId, onComplete }: InteractiveLabProps)
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ task: 'html', widgetRequirement }),
         }));
+
+        // COOLDOWN after HTML
+        setProgress('Stabilizing Context (30s)...');
+        await sleep(30000);
 
         // Step 3B & 3C: CSS and JS
         setProgress('Styling & Engineering Logic...');
