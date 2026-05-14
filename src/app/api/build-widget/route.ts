@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { extractCodeBlock } from '../utils';
 
 const OLLAMA_URL = 'http://localhost:11434/api/chat';
 
@@ -39,7 +40,8 @@ async function callLLM(systemPrompt: string) {
 
 export async function POST(req: Request) {
   try {
-    const { task, widgetRequirement, htmlContext } = await req.json();
+    const body = await req.json();
+    const { task, widgetRequirement, htmlContext, jsLogicContext } = body;
 
     let systemPrompt = '';
 
@@ -74,38 +76,82 @@ CRITICAL RULES FOR STYLING:
 Requirement: ${widgetRequirement}
 HTML Context: ${htmlContext}
       `.trim();
-    } else if (task === 'js') {
+    } else if (task === 'js_logic') {
       systemPrompt = `
-You are an Elite Principal Frontend Engineer. I will provide the HTML for an educational widget. You must generate ONLY the raw JavaScript to make it highly interactive and mathematically accurate.
+You are an Elite Algorithm Engineer. Create the CORE MATHEMATICAL LOGIC for: ${widgetRequirement}.
 
-CRITICAL RULES FOR JAVASCRIPT:
-1. NO WRAPPERS: DO NOT output <script> tags or markdown fences. Output naked JavaScript.
-2. STATE-DRIVEN ARCHITECTURE: You MUST use a centralized state object. Start your code with: const STATE = { param1: 0.5, param2: 10, ... };
-3. SEPARATION OF CONCERNS: Your code MUST follow this exact lifecycle:
+CONTEXT: Your logic will work with this HTML:
+${htmlContext}
+
+STRICT CONSTRAINTS:
+1. OUTPUT FORMAT: ONLY PURE JAVASCRIPT. NO MARKDOWN. NO PREAMBLE.
+2. FOCUS: You are responsible for STATE and CALCULATIONS.
+3. STRUCTURE:
+   - Define a central 'const STATE = { ... };' object with all tunable parameters.
+   - Define 'function updateState()' that reads values from DOM inputs (id="input-...") and updates the STATE object.
+   - Define any mathematical helper functions (e.g., sigmoid, cost function, matrix mult).
+4. NO DOM RENDERING: Do NOT touch canvases, charts, or innerText in this step. Focus purely on data and variables.
+
+STRICT CODE-ONLY START:
+`.trim();
+    } else if (task === 'js_viz') {
+      systemPrompt = `
+You are an Elite Frontend Integration Specialist. Create the VISUALIZATION and INTERACTION logic for: ${widgetRequirement}.
+
+CONTEXT: 
+HTML Structure: ${htmlContext}
+Core Logic already generated:
+${jsLogicContext}
+
+STRICT CONSTRAINTS:
+1. OUTPUT FORMAT: ONLY PURE JAVASCRIPT. NO MARKDOWN. NO PREAMBLE.
+2. FOCUS: You are responsible for RENDERING and EVENTS.
+3. STRUCTURE:
+   - Define 'function updateUI()': Updates text content of value displays (id="val-...") from the STATE.
+   - Define 'function drawViz()': Renders data to the canvas or chart. Use 'Chart' global (Chart.js) or 'Plotly' global.
+   - Define 'function init()': Initializes the chart instance (store in a global var) and sets initial listeners.
+   - ATTACH LISTENERS: Bind 'input' events to sliders that trigger: updateState() -> updateUI() -> drawViz().
+4. INTEGRATION: You MUST use the 'STATE' object and 'updateState()' function defined in the provided logic context. Do NOT redefine them.
+5. CALL init() AT THE VERY BOTTOM.
+
+STRICT CODE-ONLY START:
+`.trim();
+    } else if (task === 'js') {
+      // Legacy support or fallback
+      systemPrompt = `
+You are an Elite Principal Frontend Engineer. Create the executable logic for: ${widgetRequirement}.
+
+CONTEXT: Your logic will be injected into this HTML:
+${htmlContext}
+
+STRICT CONSTRAINTS:
+1. OUTPUT FORMAT: YOU MUST OUTPUT ONLY PURE JAVASCRIPT CODE. NO MARKDOWN FENCES. NO EXPLANATIONS. NO PREAMBLE.
+2. COMPLETENESS: Ensure every brace '{' has a matching closing brace '}'. DO NOT TRUNCATE.
+3. STATE-DRIVEN ARCHITECTURE: You MUST use a centralized state object: const STATE = { param1: 0.5, ... };
+4. SEPARATION OF CONCERNS (Exact Lifecycle):
    - init(): Setup the chart/canvas and initial math.
    - updateState(): Read values from DOM inputs and recalculate math variables.
    - updateUI(): Update the text inside value display spans (e.g., 'val-learning-rate').
    - drawViz(): Update the Chart.js or Plotly instance with the new data.
-4. EVENT BINDING: Attach 'input' event listeners to all sliders that trigger: updateState() -> updateUI() -> drawViz().
-5. LIBRARY BUG PREVENTION:
-   - If using Chart.js: You MUST store the chart instance in a variable. Do NOT create a new Chart() on every update. Mutate chart.data and call chart.update().
-   - If using Plotly: Use Plotly.react() for high-performance updates, not Plotly.newPlot().
-   - If using Vanilla Canvas: You MUST call ctx.clearRect(0, 0, canvas.width, canvas.height) at the start of every draw loop.
+   - YOU MUST CALL init() AT THE VERY END OF YOUR SCRIPT.
 
-Requirement: ${widgetRequirement}
-HTML Context: ${htmlContext}
-      `.trim();
+5. EVENT BINDING: Attach 'input' event listeners to all sliders that trigger: updateState() -> updateUI() -> drawViz().
+6. LIBRARY BUG PREVENTION:
+   - If using Chart.js: Store the chart instance in a variable. Do NOT create a new Chart() on every update. Mutate chart.data and call chart.update(). 
+   - Chart.js Version: Use the 'Chart' global (e.g., new Chart(ctx, { ... })).
+   - If using Plotly: Use Plotly.react() for high-performance updates.
+   - If using Vanilla Canvas: Call ctx.clearRect(0, 0, canvas.width, canvas.height) at the start of every draw loop.
+7. NO EXTERNAL LOGS: Do not use console.log.
+8. ROBUSTNESS: If a DOM element is missing, fail gracefully. Ensure every opening '{' is closed.
+
+STRICT CODE-ONLY START:
+`.trim();
     } else {
       return NextResponse.json({ error: 'Invalid task' }, { status: 400 });
     }
 
     const content = await callLLM(systemPrompt);
-    
-    // Clean any accidental markdown fences
-    const cleanContent = content
-      .replace(/```(html|css|javascript|js)?\n?/g, '')
-      .replace(/```\n?/g, '')
-      .trim();
+    const cleanContent = extractCodeBlock(content);
 
     return NextResponse.json({ content: cleanContent });
   } catch (error) {

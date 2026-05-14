@@ -111,52 +111,103 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
               setProgressInfo(prev => ({ ...prev, status: 'Cooling down (30s)...' }));
               await sleep(30000);
 
-              // Step 3B & 3C: CSS and JS in parallel
-              setProgressInfo(prev => ({ ...prev, status: 'Engineering Widget CSS & JS...' }));
-              const [cssData, jsData] = await Promise.all([
-                fetchWithRetry(() => fetch('/api/build-widget', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ task: 'css', widgetRequirement, htmlContext: htmlCode }),
-                })),
-                fetchWithRetry(() => fetch('/api/build-widget', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ task: 'js', widgetRequirement, htmlContext: htmlCode }),
-                }))
-              ]);
+              // Step 3B: CSS
+              setProgressInfo(prev => ({ ...prev, status: 'Designing Widget CSS...' }));
+              const { content: cssCode } = await fetchWithRetry(() => fetch('/api/build-widget', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ task: 'css', widgetRequirement, htmlContext: htmlCode }),
+              }));
 
-              const cssCode = cssData.content;
-              const jsCode = jsData.content;
+              setProgressInfo(prev => ({ ...prev, status: 'Cooling down (15s)...' }));
+              await sleep(15000);
 
-              // Step 4: Stitch
+              // Step 3C: JS Logic
+              setProgressInfo(prev => ({ ...prev, status: 'Engineering JS Logic...' }));
+              const { content: jsLogic } = await fetchWithRetry(() => fetch('/api/build-widget', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ task: 'js_logic', widgetRequirement, htmlContext: htmlCode }),
+              }));
+
+              setProgressInfo(prev => ({ ...prev, status: 'Cooling down (15s)...' }));
+              await sleep(15000);
+
+              // Step 3D: JS Viz
+              setProgressInfo(prev => ({ ...prev, status: 'Synthesizing JS Visualization...' }));
+              const { content: jsViz } = await fetchWithRetry(() => fetch('/api/build-widget', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                  task: 'js_viz', 
+                  widgetRequirement, 
+                  htmlContext: htmlCode,
+                  jsLogicContext: jsLogic
+                }),
+              }));
+
+              const jsCode = `${jsLogic}\n\n// --- Visualization ---\n\n${jsViz}`;
+
+              // Step 4: Stitch with modular scripts
               const finalWidgetHtml = `
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js" crossorigin="anonymous"></script>
   <style>
-    body { display: flex; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; height: 100vh; overflow: hidden; background: #ffffff; }
-    #error-log { color: #ef4444; position: absolute; bottom: 10px; left: 10px; font-family: monospace; font-size: 0.875rem; z-index: 50; }
+    body { display: flex; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; height: 100vh; overflow: hidden; background: #ffffff; color: #1e293b; }
+    #visualization-pane { flex: 1; height: 100vh; padding: 20px; overflow-y: auto; }
+    #control-pane { width: 350px; border-left: 1px solid #e2e8f0; padding: 20px; background: #f8fafc; overflow-y: auto; }
+    #error-log { color: #ef4444; position: fixed; bottom: 10px; left: 10px; font-family: monospace; font-size: 11px; z-index: 9999; background: rgba(255,255,255,0.9); padding: 4px 8px; border-radius: 4px; border: 1px solid #fee2e2; }
+    .math-readout { font-family: monospace; background: #f1f5f9; padding: 10px; border-radius: 6px; margin: 10px 0; font-size: 13px; border: 1px solid #e2e8f0; }
+    .control-group { margin-bottom: 20px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 12px; color: #475569; }
+    input[type="range"] { width: 100%; accent-color: #00b853; }
     ${cssCode}
   </style>
 </head>
 <body>
   ${htmlCode}
-  <div id="error-log"></div>
-  <script>
+  <div id="error-log" style="display: none;"></div>
+  
+  <script id="logic-engine">
     try {
-      ${jsCode}
+      ${jsLogic.replace(/<\/script>/gi, '<\\/script>')}
     } catch(err) {
-      document.getElementById('error-log').innerText = 'JS Error: ' + err.message;
+      document.getElementById('error-log').style.display = 'block';
+      document.getElementById('error-log').innerText = 'Logic Error: ' + err.message;
     }
+  </script>
+
+  <script id="viz-layer">
+    try {
+      ${jsViz.replace(/<\/script>/gi, '<\\/script>')}
+    } catch(err) {
+      document.getElementById('error-log').style.display = 'block';
+      document.getElementById('error-log').innerText = 'Viz Error: ' + err.message;
+    }
+  </script>
+
+  <script id="global-error-handler">
+    window.onerror = function(msg, url, lineNo, columnNo, error) {
+      const log = document.getElementById('error-log');
+      log.style.display = 'block';
+      log.innerText = 'Runtime Error: ' + msg + ' (Line: ' + lineNo + ')';
+      return false;
+    };
   </script>
 </body>
 </html>
               `.trim();
 
+              hydratedLoop.widget_html = htmlCode;
+              hydratedLoop.widget_css = cssCode;
+              hydratedLoop.widget_js = jsCode;
+              hydratedLoop.widget_js_logic = jsLogic;
+              hydratedLoop.widget_js_viz = jsViz;
               hydratedLoop.widget_spec = finalWidgetHtml;
             } catch (widgetError) {
               console.error("Widget generation failed:", widgetError);

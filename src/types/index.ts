@@ -16,6 +16,11 @@ export interface Loop {
   mermaid_code?: string;
   widget_requirement?: string; // Selected from local registry
   widget_spec?: string; // Dynamic JSON/XML payload from LLM
+  widget_html?: string;
+  widget_css?: string;
+  widget_js?: string;
+  widget_js_logic?: string;
+  widget_js_viz?: string;
   quiz?: QuizQuestion[]; // Array of 3 rigorous questions
   drill_markdown: string;
   initial_code: string;

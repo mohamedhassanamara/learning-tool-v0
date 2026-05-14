@@ -108,8 +108,8 @@ export async function POST(req: Request) {
     const quizPrompt = `
       You are an Elite AI Engineering Tutor. Generate exactly THREE multiple-choice questions based on the tactical briefing just provided. You MUST output your response STRICTLY as a valid JSON array of 3 objects.
 
-      CRITICAL JSON RULE FOR MATH:
-      Because this is a JSON string, you MUST double-escape all LaTeX backslashes. For example, you must write \\\\\\\\frac{1}{2} instead of \\frac{1}{2}, and \\\\\\\\hat{y} instead of \\hat{y}. If you do not double-escape, the JSON parser will crash.
+      CRITICAL JSON RULE:
+      You MUST escape all LaTeX backslashes for JSON (e.g., use \\\\frac instead of \\frac). If you do not escape them, the JSON will be invalid.
 
       QUESTION CRITERIA:
       - Question 1: Must test the deep mathematical theory or core mechanics.
@@ -135,8 +135,8 @@ export async function POST(req: Request) {
       You are a Senior Staff Software Engineer assigning a coding drill. Generate the setup instructions.
 
       CRITICAL RULES:
-      1. INLINE CODE: Use markdown backticks to format all variable names inline (e.g., \`manager_threshold\`). 
-      2. LATEX ESCAPING: For LaTeX math inside the JSON, you MUST double-escape the backslashes (e.g., \\\\mathbf{w} and \\\\cdot). If you do not double-escape, the math will break.
+      1. INLINE CODE: Use markdown backticks to format variable names (e.g., \`threshold\`). 
+      2. LATEX ESCAPING: You MUST escape all LaTeX backslashes for JSON (e.g., \\\\mathbf{w}). If you do not escape them, the JSON will be invalid.
 
       You MUST output STRICTLY a naked JSON object matching this exact schema. Do NOT wrap the output in \`\`\`json fences. 
       {   
@@ -173,7 +173,12 @@ export async function POST(req: Request) {
       ...loop,
       theory_markdown: briefing,
       quiz: quiz,
-      widget_spec: "", // Generated separately in frontend
+      widget_html: "",
+      widget_css: "",
+      widget_js: "",
+      widget_js_logic: "",
+      widget_js_viz: "",
+      widget_spec: "", // Generated separately in frontend or in modal
       drill_markdown: drill.technical_briefing || drill.toString(),
       initial_code: initialCodeSkeleton,
       expected_output_description: drill.expected_outcome || "TBD",
