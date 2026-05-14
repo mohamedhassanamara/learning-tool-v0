@@ -3,6 +3,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -19,7 +20,7 @@ export function TacticalBoard({ loop, onComplete }: TacticalBoardProps) {
     <div className="w-full h-full">
       <div className="concept-card prose prose-lg prose-slate max-w-none prose-headings:text-deep-slate prose-headings:font-black prose-headings:uppercase prose-headings:tracking-tight prose-pre:bg-transparent prose-pre:p-0">
         <ReactMarkdown 
-          remarkPlugins={[remarkMath]} 
+          remarkPlugins={[remarkMath, remarkGfm]} 
           rehypePlugins={[rehypeKatex]}
           components={{
             code({ node, inline, className, children, ...props }: any) {

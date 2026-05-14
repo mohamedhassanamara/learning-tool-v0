@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Editor from '@monaco-editor/react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Loop } from '@/types';
 import { useCourseStore } from '@/store/useCourseStore';
 import { Play, CheckCircle, Loader2, Send } from 'lucide-react';
 import { clsx } from 'clsx';
+import { sanitizeLLMJSON } from '@/app/api/utils';
 
 interface TrainingDrillProps {
   loop: Loop;
@@ -25,6 +27,44 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
   const [isInterviewSubmitted, setIsInterviewSubmitted] = useState(false);
   
   const { completeLoop, progress } = useCourseStore();
+
+  // Robust Parsing for technical_briefing and expected_outcome
+  const parsedDrillData = useMemo(() => {
+    const rawMarkdown = loop.drill_markdown;
+    const rawOutcome = loop.expected_output_description;
+
+    try {
+      // Check if it's a JSON string or contains JSON-like content
+      const sanitized = sanitizeLLMJSON(rawMarkdown);
+      if (sanitized.trim().startsWith('{')) {
+        const parsed = JSON.parse(sanitized);
+        
+        // Handle potential array hallucination for outcome
+        const outcomeText = Array.isArray(parsed.expected_outcome) 
+          ? '- ' + parsed.expected_outcome.join('\n- ') 
+          : (parsed.expected_outcome || rawOutcome);
+
+        return {
+          briefing: parsed.technical_briefing || "No briefing provided.",
+          outcome: outcomeText || "No hints provided."
+        };
+      }
+    } catch (e) {
+      console.error("JSON Parsing failed in TrainingDrill", e);
+      // Do NOT set raw text if it looks like failed JSON. 
+      if (rawMarkdown.trim().startsWith('{')) {
+        return {
+          briefing: "Error parsing technical briefing. Please regenerate the day.",
+          outcome: "Error parsing expected outcome."
+        };
+      }
+    }
+
+    return {
+      briefing: rawMarkdown,
+      outcome: rawOutcome
+    };
+  }, [loop.drill_markdown, loop.expected_output_description]);
 
   const handleSubmit = async () => {
     setIsEvaluating(true);
@@ -65,47 +105,51 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
 
   return (
     <div className="flex flex-col gap-6 animate-in fade-in duration-500">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xl h-[500px]">
-        <div className="flex flex-col h-full border-r border-slate-200">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xl h-[700px]">
+        <div className="flex flex-col h-full border-r border-slate-200 overflow-hidden">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center shrink-0">
             <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Technical Briefing</span>
           </div>
           <div className="flex-1 overflow-y-auto p-6 prose prose-slate max-w-none prose-pre:bg-transparent prose-pre:p-0">
             <ReactMarkdown 
-              remarkPlugins={[remarkMath]} 
+              remarkPlugins={[remarkMath, remarkGfm]} 
               rehypePlugins={[rehypeKatex]}
               components={{
                 code({ node, inline, className, children, ...props }: any) {
                   const match = /language-(\w+)/.exec(className || '');
                   return !inline && match ? (
                     <SyntaxHighlighter
-                      style={vs}
+                      style={vscDarkPlus}
                       language={match[1]}
                       PreTag="div"
-                      className="rounded-lg border border-slate-200 !my-6 shadow-sm"
+                      className="rounded-lg border border-slate-800 !my-6 shadow-sm"
                       {...props}
                     >
                       {String(children).replace(/\n$/, '')}
                     </SyntaxHighlighter>
                   ) : (
-                    <code className={className} {...props}>
+                    <code className={clsx(className, "bg-slate-100 px-1 py-0.5 rounded text-slate-900")} {...props}>
                       {children}
                     </code>
                   );
                 }
               }}
             >
-              {loop.drill_markdown}
+              {parsedDrillData.briefing}
             </ReactMarkdown>
             <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-lg">
               <h5 className="text-xs font-bold text-blue-600 uppercase mb-2">Expected Outcome</h5>
-              <p className="text-sm text-blue-800 italic">{loop.expected_output_description}</p>
+              <div className="text-sm text-blue-800 italic prose prose-sm prose-blue max-w-none">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {typeof parsedDrillData.outcome === 'string' ? parsedDrillData.outcome : JSON.stringify(parsedDrillData.outcome)}
+                </ReactMarkdown>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col h-full bg-[#1e1e1e]">
-          <div className="p-4 bg-[#252526] border-b border-[#333] flex justify-between items-center">
+        <div className="flex flex-col h-full bg-[#1e1e1e] overflow-hidden">
+          <div className="p-4 bg-[#252526] border-b border-[#333] flex justify-between items-center shrink-0">
             <span className="text-xs font-bold text-slate-400 uppercase">drill_execution.py</span>
             <div className="flex items-center gap-2">
               {evaluationResult && (
@@ -118,7 +162,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
               )}
             </div>
           </div>
-          <div className="flex-1">
+          <div className="flex-1 overflow-hidden relative">
             <Editor
               height="100%"
               defaultLanguage="python"
@@ -131,10 +175,11 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                 fontFamily: 'var(--font-mono)',
                 padding: { top: 20 },
                 scrollBeyondLastLine: false,
+                automaticLayout: true,
               }}
             />
           </div>
-          <div className="p-4 bg-[#252526] border-t border-[#333] flex items-center justify-between gap-4">
+          <div className="p-4 bg-[#252526] border-t border-[#333] flex items-center justify-between gap-4 shrink-0">
             <div className="flex-1 overflow-hidden">
                {evaluationResult && (
                  <p className={clsx(
@@ -200,14 +245,14 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                 </div>
                 <div className="prose prose-invert prose-sm max-w-none prose-pre:bg-[#1e1e1e] prose-pre:border prose-pre:border-slate-800">
                   <ReactMarkdown 
-                    remarkPlugins={[remarkMath]} 
+                    remarkPlugins={[remarkMath, remarkGfm]} 
                     rehypePlugins={[rehypeKatex]}
                     components={{
                       code({ node, inline, className, children, ...props }: any) {
                         const match = /language-(\w+)/.exec(className || '');
                         return !inline && match ? (
                           <SyntaxHighlighter
-                            style={vs}
+                            style={vscDarkPlus}
                             language={match[1]}
                             PreTag="div"
                             className="rounded-md !my-4 !bg-[#1e1e1e]"

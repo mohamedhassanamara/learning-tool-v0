@@ -1,21 +1,27 @@
 import { NextResponse } from 'next/server';
-import { sanitizeLLMJSON } from '../utils';
+import { robustJSONParse } from '../utils';
 
 const OLLAMA_URL = 'http://localhost:11434/api/chat';
 
-async function callLLM(systemPrompt: string) {
+async function callLLM(systemPrompt: string, useJson: boolean = false) {
+  const body: any = {
+    model: 'gemma4',
+    messages: [{ role: 'system', content: systemPrompt }],
+    stream: false,
+    options: {
+      num_ctx: 4096,
+      num_predict: 2048
+    }
+  };
+
+  if (useJson) {
+    body.format = 'json';
+  }
+
   const response = await fetch(OLLAMA_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'gemma4',
-      messages: [{ role: 'system', content: systemPrompt }],
-      stream: false,
-      options: {
-        num_ctx: 4096,
-        num_predict: 2048
-      }
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -56,7 +62,11 @@ export async function POST(req: Request) {
       (Provide clean, well-commented Python/NumPy/PyTorch code snippets demonstrating exactly how this concept is implemented in practice. Explain the syntax line-by-line. This is an example, NOT an exercise, so provide the complete, working snippet).
 
       ### 🏭 Production Pitch: Real-World Use Cases
-      (A markdown table detailing 3 real-world, non-football industry applications of this concept. Format as a proper markdown table with columns: Industry | Application | Technical Impact).
+      (Detail 3 real-world, non-football industry applications of this concept. You MUST format this as a strict markdown table. You MUST include hard line breaks (\n) after every single row. Do not output the table on a single line.
+      Example format:
+      | Industry | Application | Technical Impact |
+      | :--- | :--- | :--- |
+      | Healthcare | ... | ... |)
 
       ### ⏱️ Full-Time Whistle
       (A punchy, 1-sentence concluding thought to wrap up the briefing).
@@ -96,17 +106,45 @@ export async function POST(req: Request) {
 
     // Call 3: The Interactive Lab (The Core Fix)
     const widgetPrompt = `
-      You are an Elite Data Visualization Engineer specializing in sports analytics. Your task is to generate a single, standalone HTML file that acts as an interactive educational widget for a machine learning concept.
+      You are an Elite Interactive UI Engineer. Generate a single, standalone HTML file that acts as an interactive educational widget.
 
       CRITICAL INSTRUCTIONS:
-      1. Output EXACTLY AND ONLY raw HTML code. Do NOT wrap the code in markdown fences. Start immediately with <!DOCTYPE html>. Do not add introductory or concluding text.
-      2. The widget MUST be fully functional and self-contained. You MUST use the Chart.js library via CDN (<script src='https://cdn.jsdelivr.net/npm/chart.js'></script>).
-      3. The UI MUST include a <canvas> element where the actual mathematical chart is rendered. Do NOT leave the chart area blank or just provide CSS mockups.
-      4. You MUST write the custom JavaScript that:
-      a) Generates meaningful dummy data related to the concept (e.g., scatter points representing 'Goals' and 'Misses').
-      b) Initializes the Chart.js instance.
-      c) Listens to the HTML slider inputs and dynamically updates the chart's datasets, boundary lines, or curves in real-time when the sliders move.
-      5. Theme Constraints: Clean, modern 'Light Theme'. Use a white background, dark slate text, and 'Pitch Green' (#00b853) for primary accents or data lines. Map the math to football/soccer terminology (e.g., use 'Shot Distance' instead of 'X1').
+      1. Output EXACTLY AND ONLY raw HTML code. Start immediately with <!DOCTYPE html>. NO markdown fences.
+      2. You are free to choose the best rendering method for the concept (Vanilla JS DOM manipulation, Canvas, SVG, or importing CDNs like D3.js, Chart.js, or Three.js).
+      3. You MUST use this exact boilerplate structure to ensure layout consistency and catch silent JavaScript errors:
+
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <!-- IMPORT ANY REQUIRED CDNs HERE -->
+        <style>
+          /* YOUR CSS HERE: Use Light Theme, #00b853 for primary accents, clean sans-serif fonts */
+          body { display: flex; font-family: sans-serif; margin: 0; height: 100vh; overflow: hidden; }
+          #visualization-container { flex: 2; padding: 20px; position: relative; display: flex; justify-content: center; align-items: center; }
+          #controls-container { flex: 1; padding: 20px; background: #f8fafc; border-left: 1px solid #e2e8f0; overflow-y: auto; }
+          #error-log { color: red; position: absolute; bottom: 10px; left: 10px; font-family: monospace; }
+        </style>
+      </head>
+      <body>
+        <div id='visualization-container'>
+          <!-- INJECT YOUR CANVAS, SVG, OR DIV ARCHITECTURE HERE -->
+          <div id='error-log'></div>
+        </div>
+        <div id='controls-container'>
+          <!-- INJECT YOUR HTML SLIDERS, BUTTONS, AND LABELS HERE -->
+        </div>
+        <script>
+          try {
+            // YOUR CUSTOM JAVASCRIPT LOGIC HERE
+            // 1. Initialize data
+            // 2. Setup visualization
+            // 3. Attach event listeners to controls that dynamically update the visualization
+          } catch (error) {
+            document.getElementById('error-log').innerText = 'Widget Execution Error: ' + error.message;
+          }
+        </script>
+      </body>
+      </html>
 
       Widget Requirement to Build: ${widgetRequirement}
       CONCEPT: ${concept}
@@ -116,14 +154,14 @@ export async function POST(req: Request) {
     const drillPrompt = `
       You are a Senior Staff Software Engineer assigning a coding drill. Generate the setup instructions.
 
-      FORMATTING RULES:
-      - Use markdown backticks to format all variable names inline (e.g., \`manager_threshold\`).
-      - For LaTeX math inside the strings, you MUST double-escape the backslashes (e.g., \\\\log(y)).
+      CRITICAL RULES:
+      1. INLINE CODE: Use markdown backticks to format all variable names inline (e.g., \`manager_threshold\`). 
+      2. LATEX ESCAPING: For LaTeX math inside the JSON, you MUST double-escape the backslashes (e.g., \\\\mathbf{w} and \\\\cdot). If you do not double-escape, the math will break.
 
-      You MUST output STRICTLY a naked JSON object matching this schema. Do NOT wrap the output in \`\`\`json fences. Start directly with the { brace:
-      {
-        "technical_briefing": "A Markdown explanation of the algorithmic task.",
-        "expected_outcome": "Specific bullet points describing exactly what the function should return. Provide actual technical hints."
+      You MUST output STRICTLY a naked JSON object matching this exact schema. Do NOT wrap the output in \`\`\`json fences. 
+      {   
+        "technical_briefing": "A Markdown explanation of the algorithmic task.",   
+        "expected_outcome": "A SINGLE STRING containing bullet points describing exactly what the function should return. DO NOT output a JSON array here. Use \\n- to create bullets within the string." 
       }
       
       CODE CHALLENGE OBJECTIVE: ${codeChallengeObjective}
@@ -132,16 +170,15 @@ export async function POST(req: Request) {
 
     const [briefing, quizRaw, widgetRaw, drillRaw] = await Promise.all([
       callLLM(briefingPrompt),
-      callLLM(quizPrompt),
+      callLLM(quizPrompt, true),
       callLLM(widgetPrompt),
-      callLLM(drillPrompt)
+      callLLM(drillPrompt, true)
     ]);
 
     // Parsing Quiz
     let quiz = null;
     try {
-      const cleanedQuiz = sanitizeLLMJSON(quizRaw);
-      quiz = JSON.parse(cleanedQuiz);
+      quiz = robustJSONParse(quizRaw);
     } catch (e) {
       console.error("Failed to parse quiz JSON:", quizRaw);
     }
@@ -154,10 +191,14 @@ export async function POST(req: Request) {
     let expectedOutcome = "TBD";
 
     try {
-      const cleanedDrill = sanitizeLLMJSON(drillRaw);
-      const drillData = JSON.parse(cleanedDrill);
+      const drillData = robustJSONParse(drillRaw);
       drillMarkdown = drillData.technical_briefing || drillRaw;
       expectedOutcome = drillData.expected_outcome || "TBD";
+      
+      // Normalize expectedOutcome to string if LLM returned an array
+      if (Array.isArray(expectedOutcome)) {
+        expectedOutcome = expectedOutcome.map(o => `• ${o}`).join('\n');
+      }
     } catch (e) {
       console.error("Failed to parse drill JSON:", drillRaw);
       drillMarkdown = drillRaw;
