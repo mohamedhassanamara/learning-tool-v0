@@ -38,6 +38,19 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
     ...l
   } as Loop);
 
+  const fetchWithRetry = async (fn: () => Promise<Response>, retries = 3): Promise<any> => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const res = await fn();
+        if (!res.ok) throw new Error(`Fetch failed with status ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        if (i === retries - 1) throw e;
+        console.warn(`Retry ${i + 1} failed...`, e);
+      }
+    }
+  };
+
   const handleSubmit = async () => {
     try {
       setIsBuilding(true);
@@ -63,6 +76,7 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
         setProgressInfo({ current: i + 1, total: totalLoops });
 
         try {
+          // Call 1: Build the core loop (Briefing, Quiz, Drill)
           const response = await fetch('/api/build-day', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -73,7 +87,69 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
           });
 
           if (response.ok) {
-            const hydratedLoop = await response.json();
+            let hydratedLoop = await response.json();
+            
+            // Call 2: Build the widget in 3 sequential/parallel steps
+            const widgetRequirement = loopSkeleton.widget_requirement || loopSkeleton.concept;
+            
+            try {
+              // Step 3A: HTML
+              const { content: htmlCode } = await fetchWithRetry(() => fetch('/api/build-widget', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ task: 'html', widgetRequirement }),
+              }));
+
+              // Step 3B & 3C: CSS and JS in parallel
+              const [cssData, jsData] = await Promise.all([
+                fetchWithRetry(() => fetch('/api/build-widget', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ task: 'css', widgetRequirement, htmlContext: htmlCode }),
+                })),
+                fetchWithRetry(() => fetch('/api/build-widget', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ task: 'js', widgetRequirement, htmlContext: htmlCode }),
+                }))
+              ]);
+
+              const cssCode = cssData.content;
+              const jsCode = jsData.content;
+
+              // Step 4: Stitch
+              const finalWidgetHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+  <style>
+    body { display: flex; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; height: 100vh; overflow: hidden; background: #ffffff; }
+    #error-log { color: #ef4444; position: absolute; bottom: 10px; left: 10px; font-family: monospace; font-size: 0.875rem; z-index: 50; }
+    ${cssCode}
+  </style>
+</head>
+<body>
+  ${htmlCode}
+  <div id="error-log"></div>
+  <script>
+    try {
+      ${jsCode}
+    } catch(err) {
+      document.getElementById('error-log').innerText = 'JS Error: ' + err.message;
+    }
+  </script>
+</body>
+</html>
+              `.trim();
+
+              hydratedLoop.widget_spec = finalWidgetHtml;
+            } catch (widgetError) {
+              console.error("Widget generation failed:", widgetError);
+            }
+
             hydratedLoops.push(hydratedLoop);
           } else {
             console.warn(`Hydration failed for loop ${i + 1}, using skeleton.`);

@@ -63,6 +63,7 @@ export interface CourseStore {
   setActiveLoop: (loopId: number) => void;
   completeLoop: (dayId: string, loopId: number) => void;
   completeDay: (dayId: string) => void;
+  updateLoop: (dayId: string, loopId: number, updates: Partial<Loop>) => void;
   
   // Getters
   getDayStatus: (dayId: string) => DayStatus;

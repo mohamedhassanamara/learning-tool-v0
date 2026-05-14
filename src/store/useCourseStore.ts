@@ -111,6 +111,35 @@ export const useCourseStore = create<CourseStore>()(
         });
       },
 
+      updateLoop: (dayId: string, loopId: number, updates: Partial<Loop>) => {
+        set((state) => {
+          const updatedDays = state.curriculum.days.map((day) => {
+            if (day.id !== dayId) return day;
+            return {
+              ...day,
+              loops: day.loops.map((loop) => {
+                if (loop.loop_id !== loopId) return loop;
+                return { ...loop, ...updates };
+              }),
+            };
+          });
+
+          const newCurriculum = {
+            ...state.curriculum,
+            days: updatedDays,
+          };
+
+          // Also trigger a background save to the backend
+          fetch('/api/curriculum', {
+            method: 'POST',
+            body: JSON.stringify(newCurriculum),
+            headers: { 'Content-Type': 'application/json' },
+          }).catch(err => console.error('Failed to auto-save loop update:', err));
+
+          return { curriculum: newCurriculum };
+        });
+      },
+
       getDayStatus: (dayId: string): DayStatus => {
         const progress = get().progress;
         if (!progress) return 'Available';

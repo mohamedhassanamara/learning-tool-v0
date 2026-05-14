@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'gemma4',
+        model: 'gemma4:31b-cloud',
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Generate a loop for ${topic}.` }
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Builder API Error:', error);
     return NextResponse.json(
-      { error: "Failed to generate tactical loop. Ensure Ollama is running with gemma4." },
+      { error: "Failed to generate tactical loop. Ensure Ollama is running with gemma4:31b-cloud." },
       { status: 500 }
     );
   }

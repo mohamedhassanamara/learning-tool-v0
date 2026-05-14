@@ -99,7 +99,7 @@ export function LoopEngine() {
       <div className="min-h-[600px] animate-in fade-in slide-in-from-bottom-2 duration-500">
         {subStep === 'theory' && <TacticalBoard loop={activeLoop} onComplete={() => setSubStep('quiz')} />}
         {subStep === 'quiz' && <Quiz loop={activeLoop} onPass={() => setSubStep('lab')} />}
-        {subStep === 'lab' && <InteractiveLab loop={activeLoop} onComplete={() => setSubStep('drill')} />}
+        {subStep === 'lab' && <InteractiveLab loop={activeLoop} dayId={activeDayBlueprint.id} onComplete={() => setSubStep('drill')} />}
         {subStep === 'drill' && <TrainingDrill loop={activeLoop} onComplete={handleNextLoop} />}
       </div>
     </div>

@@ -16,7 +16,7 @@ interface OllamaBody {
 
 async function callLLM(systemPrompt: string, useJson: boolean = false) {
   const body: OllamaBody = {
-    model: 'gemma4',
+    model: 'gemma4:31b-cloud',
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: "Evaluate my drill execution." }
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { 
         status: "FAIL", 
-        feedback_markdown: "The coaching staff is offline. Ensure Ollama is running locally with 'gemma4' model.",
+        feedback_markdown: "The coaching staff is offline. Ensure Ollama is running locally with 'gemma4:31b-cloud' model.",
         interview_question: null
       },
       { status: 500 }

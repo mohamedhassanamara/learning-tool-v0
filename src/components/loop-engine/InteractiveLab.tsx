@@ -1,16 +1,108 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Loop } from '@/types';
-import { Play, Zap, Info, Loader2 } from 'lucide-react';
+import { Play, Zap, Info, Loader2, Sparkles } from 'lucide-react';
+import { useCourseStore } from '@/store/useCourseStore';
 
 interface InteractiveLabProps {
   loop: Loop;
+  dayId: string;
   onComplete: () => void;
 }
 
-export function InteractiveLab({ loop, onComplete }: InteractiveLabProps) {
+export function InteractiveLab({ loop, dayId, onComplete }: InteractiveLabProps) {
+  const { updateLoop } = useCourseStore();
   const rawHtml = loop.widget_spec;
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [progress, setProgress] = useState('');
+
+  const fetchWithRetry = async (fn: () => Promise<Response>, retries = 3): Promise<any> => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const res = await fn();
+        if (!res.ok) throw new Error(`Fetch failed with status ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        if (i === retries - 1) throw e;
+        console.warn(`Retry ${i + 1} failed...`, e);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const generateWidget = async () => {
+      if (rawHtml || isGenerating) return;
+      
+      try {
+        setIsGenerating(true);
+        const widgetRequirement = loop.widget_requirement || loop.concept;
+        
+        // Step 3A: HTML
+        setProgress('Architecting HTML Structure...');
+        const { content: htmlCode } = await fetchWithRetry(() => fetch('/api/build-widget', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task: 'html', widgetRequirement }),
+        }));
+
+        // Step 3B & 3C: CSS and JS
+        setProgress('Styling & Engineering Logic...');
+        const [cssData, jsData] = await Promise.all([
+          fetchWithRetry(() => fetch('/api/build-widget', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: 'css', widgetRequirement, htmlContext: htmlCode }),
+          })),
+          fetchWithRetry(() => fetch('/api/build-widget', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: 'js', widgetRequirement, htmlContext: htmlCode }),
+          }))
+        ]);
+
+        const cssCode = cssData.content;
+        const jsCode = jsData.content;
+
+        // Step 4: Stitch
+        const finalWidgetHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+  <style>
+    body { display: flex; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; height: 100vh; overflow: hidden; background: #ffffff; }
+    #error-log { color: #ef4444; position: absolute; bottom: 10px; left: 10px; font-family: monospace; font-size: 0.875rem; z-index: 50; }
+    ${cssCode}
+  </style>
+</head>
+<body>
+  ${htmlCode}
+  <div id="error-log"></div>
+  <script>
+    try {
+      ${jsCode}
+    } catch(err) {
+      document.getElementById('error-log').innerText = 'JS Error: ' + err.message;
+    }
+  </script>
+</body>
+</html>
+        `.trim();
+
+        updateLoop(dayId, loop.loop_id, { widget_spec: finalWidgetHtml });
+      } catch (error) {
+        console.error("Widget JIT generation failed:", error);
+      } finally {
+        setIsGenerating(false);
+        setProgress('');
+      }
+    };
+
+    generateWidget();
+  }, [rawHtml, loop, dayId, updateLoop, isGenerating]);
 
   // Regex Stripper: Clean markdown artifacts from LLM response
   const widgetHtml = React.useMemo(() => {
@@ -21,13 +113,26 @@ export function InteractiveLab({ loop, onComplete }: InteractiveLabProps) {
       .trim();
   }, [rawHtml]);
 
-  if (!widgetHtml) {
+  if (!widgetHtml || isGenerating) {
     return (
-      <div className="flex flex-col items-center justify-center h-[600px] p-20 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-         <Loader2 className="w-12 h-12 text-slate-300 mb-4 animate-spin" />
-         <h4 className="text-xl font-bold text-slate-400 uppercase">Generating Lab Sandbox</h4>
-         <p className="text-slate-400 mt-2 text-center max-w-md">The AI Architect is crafting your custom interactive simulation. This will only take a moment...</p>
-         <button onClick={onComplete} className="mt-6 px-8 py-3 bg-deep-slate text-white rounded-lg font-black text-sm uppercase">Skip to Drill</button>
+      <div className="flex flex-col items-center justify-center h-[600px] p-20 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 animate-in fade-in duration-700">
+         <div className="relative">
+            <Loader2 className="w-16 h-16 text-pitch-green mb-6 animate-spin" />
+            <Sparkles className="w-6 h-6 text-yellow-400 absolute -top-2 -right-2 animate-bounce" />
+         </div>
+         <h4 className="text-2xl font-black text-deep-slate uppercase tracking-tighter">
+           {isGenerating ? 'Compiling Lab Environment' : 'Sandbox Ready for Ignition'}
+         </h4>
+         <p className="text-slate-500 mt-2 text-center max-w-md font-medium">
+           {isGenerating 
+             ? progress 
+             : "Our AI architect is preparing the 3-phase tactical visualization. Please stand by for deployment..."}
+         </p>
+         {!isGenerating && (
+           <button onClick={onComplete} className="mt-8 px-10 py-4 bg-slate-200 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-300 transition-all">
+             Skip Visualization
+           </button>
+         )}
       </div>
     );
   }

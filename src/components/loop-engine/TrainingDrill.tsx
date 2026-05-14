@@ -238,7 +238,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
           </div>
           <div className="font-mono text-sm space-y-2">
             <div className="text-slate-500">Ready for execution...</div>
-            {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4)...</div>}
+            {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4:31b-cloud)...</div>}
             {evaluationResult && (
               <div className={clsx(
                 "p-4 rounded-lg bg-black/40 border border-white/5",
