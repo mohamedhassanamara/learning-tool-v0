@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import { Loop } from '@/types';
+import { Loop, QuizQuestion } from '@/types';
 import { CheckCircle2, XCircle, ArrowRight, Trophy, Target, Code } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -29,7 +29,18 @@ export function Quiz({ loop, onPass }: QuizProps) {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   
-  const questions = useMemo(() => loop.quiz || [], [loop.quiz]);
+  const questions = useMemo<QuizQuestion[]>(() => {
+    const rawQuiz = loop.quiz;
+    if (Array.isArray(rawQuiz)) return rawQuiz;
+    
+    // Defensive normalization if API normalization failed
+    if (rawQuiz && typeof rawQuiz === 'object') {
+      const q = (rawQuiz as any).questions || (rawQuiz as any).quiz || (rawQuiz as any).data;
+      if (Array.isArray(q)) return q;
+    }
+    
+    return [];
+  }, [loop.quiz]);
 
   const currentQuestion = useMemo(() => questions[currentStep], [questions, currentStep]);
 
@@ -105,12 +116,12 @@ export function Quiz({ loop, onPass }: QuizProps) {
              </span>
           </div>
           <div className="mt-4 text-xl font-bold text-deep-slate leading-tight">
-            <MarkdownRenderer content={currentQuestion.question} />
+            {currentQuestion && <MarkdownRenderer content={currentQuestion.question} />}
           </div>
         </div>
 
         <div className="space-y-3">
-          {currentQuestion.options.map((option, idx) => (
+          {currentQuestion?.options?.map((option, idx) => (
             <button
               key={idx}
               disabled={isSubmitted}
@@ -144,7 +155,7 @@ export function Quiz({ loop, onPass }: QuizProps) {
           ))}
         </div>
 
-        {isSubmitted && (
+        {isSubmitted && currentQuestion && (
           <div className={clsx(
             "mt-6 p-6 rounded-lg animate-in fade-in slide-in-from-top-2",
             isCorrect ? "bg-pitch-green/10 border border-pitch-green/20" : "bg-red-50 border border-red-100"

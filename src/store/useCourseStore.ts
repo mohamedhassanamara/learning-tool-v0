@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CourseStore, DayBlueprint, DayStatus, Curriculum } from '@/types';
+import { CourseStore, DayStatus, Curriculum } from '@/types';
 
 export const useCourseStore = create<CourseStore>()(
   persist(
@@ -23,7 +23,7 @@ export const useCourseStore = create<CourseStore>()(
           const currentProgress = get().progress;
           const activeDayId = currentProgress?.activeDayId;
           
-          if (data.days.length > 0 && (!activeDayId || !data.days.find((d: any) => d.id === activeDayId))) {
+          if (data.days.length > 0 && (!activeDayId || !data.days.find((d: { id: string }) => d.id === activeDayId))) {
             set((state) => ({
               progress: { 
                 ...state.progress, 

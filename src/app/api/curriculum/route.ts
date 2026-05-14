@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const curriculum = readCurriculum();
     return NextResponse.json(curriculum);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Failed to read curriculum' }, { status: 500 });
   }
 }
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const newCurriculum = await request.json();
     writeCurriculum(newCurriculum);
     return NextResponse.json({ message: 'Curriculum updated successfully' });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Failed to update curriculum' }, { status: 500 });
   }
 }

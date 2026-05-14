@@ -49,8 +49,8 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
           outcome: outcomeText || "No hints provided."
         };
       }
-    } catch (e) {
-      console.error("JSON Parsing failed in TrainingDrill", e);
+    } catch {
+      console.error("JSON Parsing failed in TrainingDrill");
       // Do NOT set raw text if it looks like failed JSON. 
       if (rawMarkdown.trim().startsWith('{')) {
         return {
@@ -115,20 +115,21 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
               remarkPlugins={[remarkMath, remarkGfm]} 
               rehypePlugins={[rehypeKatex]}
               components={{
-                code({ node, inline, className, children, ...props }: any) {
+                code(props) {
+                  const { inline, className, children, ...rest } = props;
                   const match = /language-(\w+)/.exec(className || '');
                   return !inline && match ? (
                     <SyntaxHighlighter
+                      {...rest}
                       style={vscDarkPlus}
                       language={match[1]}
                       PreTag="div"
                       className="rounded-lg border border-slate-800 !my-6 shadow-sm"
-                      {...props}
                     >
                       {String(children).replace(/\n$/, '')}
                     </SyntaxHighlighter>
                   ) : (
-                    <code className={clsx(className, "bg-slate-100 px-1 py-0.5 rounded text-slate-900")} {...props}>
+                    <code className={clsx(className, "bg-slate-100 px-1 py-0.5 rounded text-slate-900")} {...rest}>
                       {children}
                     </code>
                   );
@@ -140,7 +141,10 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
             <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-lg">
               <h5 className="text-xs font-bold text-blue-600 uppercase mb-2">Expected Outcome</h5>
               <div className="text-sm text-blue-800 italic prose prose-sm prose-blue max-w-none">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <ReactMarkdown 
+                  remarkPlugins={[remarkMath, remarkGfm]} 
+                  rehypePlugins={[rehypeKatex]}
+                >
                   {typeof parsedDrillData.outcome === 'string' ? parsedDrillData.outcome : JSON.stringify(parsedDrillData.outcome)}
                 </ReactMarkdown>
               </div>
@@ -248,20 +252,21 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                     remarkPlugins={[remarkMath, remarkGfm]} 
                     rehypePlugins={[rehypeKatex]}
                     components={{
-                      code({ node, inline, className, children, ...props }: any) {
+                      code(props) {
+                        const { inline, className, children, ...rest } = props;
                         const match = /language-(\w+)/.exec(className || '');
                         return !inline && match ? (
                           <SyntaxHighlighter
+                            {...rest}
                             style={vscDarkPlus}
                             language={match[1]}
                             PreTag="div"
                             className="rounded-md !my-4 !bg-[#1e1e1e]"
-                            {...props}
                           >
                             {String(children).replace(/\n$/, '')}
                           </SyntaxHighlighter>
                         ) : (
-                          <code className={clsx(className, "bg-white/10 px-1 py-0.5 rounded")} {...props}>
+                          <code className={clsx(className, "bg-white/10 px-1 py-0.5 rounded")} {...rest}>
                             {children}
                           </code>
                         );

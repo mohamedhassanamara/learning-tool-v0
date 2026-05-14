@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useCourseStore } from '@/store/useCourseStore';
-import { Target, Shield, Trophy } from 'lucide-react';
+import { Shield, Trophy } from 'lucide-react';
 
 export function GamePlan() {
   const { curriculum, progress } = useCourseStore();

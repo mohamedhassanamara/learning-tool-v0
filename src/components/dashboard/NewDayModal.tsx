@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useCourseStore } from '@/store/useCourseStore';
 import { DayBlueprint, Loop } from '@/types';
-import { X, Loader2, Sparkles } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -25,18 +25,18 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
 
   if (!isOpen) return null;
 
-  const sanitizeLoop = (l: any, index: number): Loop => ({
-    loop_id: l.loop_id || l.loop_number || (index + 1),
-    concept: l.concept || 'Undefined Concept',
-    football_analogy: l.football_analogy || 'TBD',
-    theory_markdown: l.theory_markdown || l.theory_focus || 'Content pending generation...',
-    drill_markdown: l.drill_markdown || l.code_challenge_objective || 'Challenge pending...',
-    initial_code: l.initial_code || 'import numpy as np\n# TODO: Implement',
-    expected_output_description: l.expected_output_description || 'TBD',
-    interview_question: l.interview_question || l.interview_question_topic || 'TBD',
-    widget_requirement: l.widget_requirement || l.widget_trigger || null,
+  const sanitizeLoop = (l: Record<string, unknown>, index: number): Loop => ({
+    loop_id: (l.loop_id as number) || (l.loop_number as number) || (index + 1),
+    concept: (l.concept as string) || 'Undefined Concept',
+    football_analogy: (l.football_analogy as string) || 'TBD',
+    theory_markdown: (l.theory_markdown as string) || (l.theory_focus as string) || 'Content pending generation...',
+    drill_markdown: (l.drill_markdown as string) || (l.code_challenge_objective as string) || 'Challenge pending...',
+    initial_code: (l.initial_code as string) || 'import numpy as np\n# TODO: Implement',
+    expected_output_description: (l.expected_output_description as string) || 'TBD',
+    interview_question: (l.interview_question as string) || (l.interview_question_topic as string) || 'TBD',
+    widget_requirement: (l.widget_requirement as string) || (l.widget_trigger as string) || null,
     ...l
-  });
+  } as Loop);
 
   const handleSubmit = async () => {
     try {
@@ -100,8 +100,8 @@ export function NewDayModal({ isOpen, onClose }: NewDayModalProps) {
       await updateCurriculum(newCurriculum);
       onClose();
       setJsonInput('');
-    } catch (e: any) {
-      setError(e.message || 'Failed to parse JSON');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to parse JSON');
     } finally {
       setIsBuilding(false);
       setProgressInfo({ current: 0, total: 0 });

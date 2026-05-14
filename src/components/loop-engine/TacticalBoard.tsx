@@ -23,20 +23,21 @@ export function TacticalBoard({ loop, onComplete }: TacticalBoardProps) {
           remarkPlugins={[remarkMath, remarkGfm]} 
           rehypePlugins={[rehypeKatex]}
           components={{
-            code({ node, inline, className, children, ...props }: any) {
+            code(props) {
+              const { inline, className, children, ...rest } = props;
               const match = /language-(\w+)/.exec(className || '');
               return !inline && match ? (
                 <SyntaxHighlighter
+                  {...rest}
                   style={vscDarkPlus}
                   language={match[1]}
                   PreTag="div"
                   className="rounded-xl !p-6 !my-8 shadow-2xl border border-slate-800"
-                  {...props}
                 >
                   {String(children).replace(/\n$/, '')}
                 </SyntaxHighlighter>
               ) : (
-                <code className={className} {...props}>
+                <code className={className} {...rest}>
                   {children}
                 </code>
               );

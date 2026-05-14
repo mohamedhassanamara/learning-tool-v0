@@ -17,7 +17,7 @@ export function sanitizeLLMJSON(rawText: string): string {
  * A robust JSON parser that attempts to fix common LLM formatting errors,
  * such as unescaped backslashes in LaTeX math.
  */
-export function robustJSONParse(rawText: string): any {
+export function robustJSONParse(rawText: string): unknown {
   const sanitized = sanitizeLLMJSON(rawText);
   
   try {
@@ -49,7 +49,7 @@ export function robustJSONParse(rawText: string): any {
           const extracted = sanitized.substring(start, end + 1);
           return JSON.parse(extracted.replace(/\\(?!"|\\|\/|b|f|n|r|t|u[0-9a-fA-F]{4})/g, '\\\\'));
         }
-      } catch (finalError) {
+      } catch {
         console.error("Final extraction attempt failed.");
       }
       

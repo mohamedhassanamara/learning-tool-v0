@@ -3,8 +3,19 @@ import { robustJSONParse } from '../utils';
 
 const OLLAMA_URL = 'http://localhost:11434/api/chat';
 
+interface OllamaBody {
+  model: string;
+  messages: { role: string; content: string }[];
+  stream: boolean;
+  options: {
+    num_ctx: number;
+    num_predict: number;
+  };
+  format?: 'json';
+}
+
 async function callLLM(systemPrompt: string, useJson: boolean = false) {
-  const body: any = {
+  const body: OllamaBody = {
     model: 'gemma4',
     messages: [{ role: 'system', content: systemPrompt }],
     stream: false,
@@ -32,11 +43,26 @@ async function callLLM(systemPrompt: string, useJson: boolean = false) {
   return data.message.content;
 }
 
+/**
+ * Self-healing wrapper that retries LLM calls if JSON parsing fails.
+ */
+async function callLLMWithRetry<T>(systemPrompt: string, parser: (raw: string) => T, maxRetries = 3): Promise<T> {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const rawResponse = await callLLM(systemPrompt, true);
+      return parser(rawResponse);
+    } catch (error) {
+      console.warn(`Attempt ${i + 1} failed. Retrying...`, error);
+      if (i === maxRetries - 1) throw new Error("Max retries reached. LLM failed to return valid JSON.");
+    }
+  }
+  throw new Error("Impossible state reached in callLLMWithRetry");
+}
+
 export async function POST(req: Request) {
   try {
-    const { dayBlueprint, singleLoop } = await req.json();
+    const { singleLoop } = await req.json();
     const loop = singleLoop;
-    const topic = dayBlueprint.topic;
     const concept = loop.concept;
     const analogy = loop.football_analogy;
     const theoryFocus = loop.theory_focus || concept;
@@ -62,7 +88,7 @@ export async function POST(req: Request) {
       (Provide clean, well-commented Python/NumPy/PyTorch code snippets demonstrating exactly how this concept is implemented in practice. Explain the syntax line-by-line. This is an example, NOT an exercise, so provide the complete, working snippet).
 
       ### 🏭 Production Pitch: Real-World Use Cases
-      (Detail 3 real-world, non-football industry applications of this concept. You MUST format this as a strict markdown table. You MUST include hard line breaks (\n) after every single row. Do not output the table on a single line.
+      (Detail 3 real-world, non-football industry applications of this concept. You MUST format this as a strict markdown table. You MUST include hard line breaks (\\n) after every single row. Do not output the table on a single line.
       Example format:
       | Industry | Application | Technical Impact |
       | :--- | :--- | :--- |
@@ -83,7 +109,7 @@ export async function POST(req: Request) {
       You are an Elite AI Engineering Tutor. Generate exactly THREE multiple-choice questions based on the tactical briefing just provided. You MUST output your response STRICTLY as a valid JSON array of 3 objects.
 
       CRITICAL JSON RULE FOR MATH:
-      Because this is a JSON string, you MUST double-escape all LaTeX backslashes. For example, you must write \\\\frac{1}{2} instead of \\frac{1}{2}, and \\\\hat{y} instead of \\hat{y}. If you do not double-escape, the JSON parser will crash.
+      Because this is a JSON string, you MUST double-escape all LaTeX backslashes. For example, you must write \\\\\\\\frac{1}{2} instead of \\frac{1}{2}, and \\\\\\\\hat{y} instead of \\hat{y}. If you do not double-escape, the JSON parser will crash.
 
       QUESTION CRITERIA:
       - Question 1: Must test the deep mathematical theory or core mechanics.
@@ -104,49 +130,63 @@ export async function POST(req: Request) {
       CONCEPT: ${concept}
     `;
 
-    // Call 3: The Interactive Lab (The Core Fix)
+    // Call 3: The Interactive Lab (The "God-Mode" Fix)
     const widgetPrompt = `
-      You are an Elite Interactive UI Engineer. Generate a single, standalone HTML file that acts as an interactive educational widget.
+      You are an Elite Interactive UI Engineer and Data Scientist. Your singular task is to generate a fully functional, self-contained HTML file that acts as an educational interactive widget.
 
-      CRITICAL INSTRUCTIONS:
-      1. Output EXACTLY AND ONLY raw HTML code. Start immediately with <!DOCTYPE html>. NO markdown fences.
-      2. You are free to choose the best rendering method for the concept (Vanilla JS DOM manipulation, Canvas, SVG, or importing CDNs like D3.js, Chart.js, or Three.js).
-      3. You MUST use this exact boilerplate structure to ensure layout consistency and catch silent JavaScript errors:
+      ABSOLUTE LAWS OF GENERATION (FAILING THESE WILL CRASH THE SYSTEM):
+      1. NO MARKDOWN FENCES. Output strictly raw HTML starting with <!DOCTYPE html>.
+      2. NO PLACEHOLDERS. Do NOT write comments like '// Add chart logic here' or '// Fetch data'. You MUST write the complete, executable JavaScript required to render the math or visualization.
+      3. YOU MUST DRAW ON THE CANVAS. If your UI includes a <canvas id='chart'>, your JavaScript MUST get the 2D context and physically draw lines, shapes, or use a CDN library to render the data. A blank canvas is a critical failure.
 
+      ARCHITECTURE & LIBRARIES:
+      - You are encouraged to use CDNs to make your job easier. E.g., <script src='https://cdn.jsdelivr.net/npm/chart.js'></script> or <script src='https://cdn.plot.ly/plotly-2.24.1.min.js'></script>.
+      - If you do not use a CDN, you MUST write the raw HTML5 Canvas API calls (e.g., ctx.moveTo, ctx.lineTo, ctx.fill) to visualize the data.
+
+      DATA INITIALIZATION:
+      - You MUST generate an initial set of dummy data (arrays, vectors, or objects) within your <script> tag so the visualization has something to display the second it loads.
+
+      INTERACTIVITY PROTOCOL:
+      - Any <input type='range'> or <button> in your HTML MUST have a corresponding event listener in your JavaScript.
+      - When an input changes, your JavaScript MUST recalculate the underlying mathematical state and completely REDRAW or UPDATE the visualization to reflect the new state.
+
+      BOILERPLATE STRUCTURE (YOU MUST USE THIS EXACT SHELL):
       <!DOCTYPE html>
       <html>
       <head>
-        <!-- IMPORT ANY REQUIRED CDNs HERE -->
+        <!-- INJECT CDNs HERE -->
         <style>
-          /* YOUR CSS HERE: Use Light Theme, #00b853 for primary accents, clean sans-serif fonts */
-          body { display: flex; font-family: sans-serif; margin: 0; height: 100vh; overflow: hidden; }
-          #visualization-container { flex: 2; padding: 20px; position: relative; display: flex; justify-content: center; align-items: center; }
-          #controls-container { flex: 1; padding: 20px; background: #f8fafc; border-left: 1px solid #e2e8f0; overflow-y: auto; }
-          #error-log { color: red; position: absolute; bottom: 10px; left: 10px; font-family: monospace; }
+          body { display: flex; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; height: 100vh; background: #ffffff; color: #0f172a; }
+          #visualization { flex: 2; position: relative; padding: 20px; display: flex; justify-content: center; align-items: center; }
+          #controls { flex: 1; padding: 20px; background: #f8fafc; border-left: 1px solid #e2e8f0; overflow-y: auto; }
+          canvas { max-width: 100%; max-height: 100%; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); border-radius: 8px; }
+          .slider-group { margin-bottom: 15px; }
+          label { font-weight: 600; display: block; margin-bottom: 5px; }
+          #error-log { color: #ef4444; position: absolute; bottom: 10px; left: 10px; font-family: monospace; z-index: 50; }
         </style>
       </head>
       <body>
-        <div id='visualization-container'>
-          <!-- INJECT YOUR CANVAS, SVG, OR DIV ARCHITECTURE HERE -->
+        <div id='visualization'>
+          <!-- INJECT CANVAS OR SVG HERE -->
           <div id='error-log'></div>
         </div>
-        <div id='controls-container'>
-          <!-- INJECT YOUR HTML SLIDERS, BUTTONS, AND LABELS HERE -->
+        <div id='controls'>
+          <!-- INJECT SLIDERS AND DATA READOUTS HERE -->
         </div>
         <script>
           try {
-            // YOUR CUSTOM JAVASCRIPT LOGIC HERE
-            // 1. Initialize data
-            // 2. Setup visualization
-            // 3. Attach event listeners to controls that dynamically update the visualization
-          } catch (error) {
-            document.getElementById('error-log').innerText = 'Widget Execution Error: ' + error.message;
+            // 1. DEFINE INITIAL DATA AND VARIABLES
+            // 2. INITIALIZE CHART/CANVAS DRAWING LOGIC
+            // 3. CREATE UPDATE FUNCTION THAT REDRAWS BASED ON NEW VARIABLES
+            // 4. ATTACH EVENT LISTENERS TO HTML CONTROLS THAT TRIGGER THE UPDATE FUNCTION
+          } catch (err) {
+            document.getElementById('error-log').innerText = 'Widget Error: ' + err.message;
           }
         </script>
       </body>
       </html>
 
-      Widget Requirement to Build: ${widgetRequirement}
+      Design and execute the following widget requirement perfectly: ${widgetRequirement}
       CONCEPT: ${concept}
     `;
 
@@ -168,50 +208,36 @@ export async function POST(req: Request) {
       CODE SKELETON: ${initialCodeSkeleton}
     `;
 
-    const [briefing, quizRaw, widgetRaw, drillRaw] = await Promise.all([
+    const [briefing, quiz, widgetRaw, drill] = await Promise.all([
       callLLM(briefingPrompt),
-      callLLM(quizPrompt, true),
+      callLLMWithRetry(quizPrompt, (raw) => {
+        const parsed = robustJSONParse(raw) as any;
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.questions)) return parsed.questions;
+          if (Array.isArray(parsed.quiz)) return parsed.quiz;
+          if (Array.isArray(parsed.data)) return parsed.data;
+        }
+        return [];
+      }),
       callLLM(widgetPrompt),
-      callLLM(drillPrompt, true)
+      callLLMWithRetry(drillPrompt, (raw) => {
+        const parsed = robustJSONParse(raw) as any;
+        if (Array.isArray(parsed.expected_outcome)) {
+          parsed.expected_outcome = parsed.expected_outcome.map((o: any) => `- ${o}`).join('\n');
+        }
+        return parsed;
+      })
     ]);
-
-    // Parsing Quiz
-    let quiz = null;
-    try {
-      quiz = robustJSONParse(quizRaw);
-    } catch (e) {
-      console.error("Failed to parse quiz JSON:", quizRaw);
-    }
-
-    // Extracting HTML from Widget (Defensive passing of raw string)
-    const widgetHtml = widgetRaw.trim();
-
-    // Processing Drill (Split into Markdown + Expected Outcome)
-    let drillMarkdown = "";
-    let expectedOutcome = "TBD";
-
-    try {
-      const drillData = robustJSONParse(drillRaw);
-      drillMarkdown = drillData.technical_briefing || drillRaw;
-      expectedOutcome = drillData.expected_outcome || "TBD";
-      
-      // Normalize expectedOutcome to string if LLM returned an array
-      if (Array.isArray(expectedOutcome)) {
-        expectedOutcome = expectedOutcome.map(o => `• ${o}`).join('\n');
-      }
-    } catch (e) {
-      console.error("Failed to parse drill JSON:", drillRaw);
-      drillMarkdown = drillRaw;
-    }
 
     const hydratedLoop = {
       ...loop,
       theory_markdown: briefing,
       quiz: quiz,
-      widget_spec: widgetHtml,
-      drill_markdown: drillMarkdown,
+      widget_spec: widgetRaw.trim(),
+      drill_markdown: drill.technical_briefing || drill.toString(),
       initial_code: initialCodeSkeleton,
-      expected_output_description: expectedOutcome,
+      expected_output_description: drill.expected_outcome || "TBD",
       interview_question: "" // Generated during evaluation
     };
 
