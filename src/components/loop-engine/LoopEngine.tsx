@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useCourseStore } from '@/store/useCourseStore';
 import { TacticalBoard } from './TacticalBoard';
 import { Quiz } from './Quiz';
@@ -16,11 +16,6 @@ export function LoopEngine() {
   const activeDayBlueprint = curriculum.days.find((d) => d.id === progress.activeDayId);
   
   const [subStep, setSubStep] = useState<SubStep>('theory');
-
-  // Reset state when active loop changes
-  useEffect(() => {
-    setSubStep('theory');
-  }, [progress.activeLoop, progress.activeDayId]);
 
   if (!activeDayBlueprint) return null;
 
@@ -59,7 +54,7 @@ export function LoopEngine() {
           </div>
           <div>
             <h3 className="text-xl font-bold text-deep-slate">{activeLoop.concept}</h3>
-            <p className="text-sm text-slate-500 italic">" {activeLoop.football_analogy} "</p>
+            <p className="text-sm text-slate-500 italic">&ldquo; {activeLoop.football_analogy} &rdquo;</p>
           </div>
         </div>
 

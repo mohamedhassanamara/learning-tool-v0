@@ -14,13 +14,14 @@ interface QuizProps {
 }
 
 const MarkdownRenderer = ({ content, className }: { content: string; className?: string }) => (
-  <ReactMarkdown
-    remarkPlugins={[remarkMath]}
-    rehypePlugins={[rehypeKatex]}
-    className={clsx("prose prose-slate max-w-none prose-p:m-0 prose-headings:m-0", className)}
-  >
-    {content}
-  </ReactMarkdown>
+  <div className={clsx("prose prose-slate max-w-none prose-p:m-0 prose-headings:m-0", className)}>
+    <ReactMarkdown
+      remarkPlugins={[remarkMath]}
+      rehypePlugins={[rehypeKatex]}
+    >
+      {content}
+    </ReactMarkdown>
+  </div>
 );
 
 export function Quiz({ loop, onPass }: QuizProps) {

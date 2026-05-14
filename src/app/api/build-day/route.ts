@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sanitizeLLMJSON } from '../utils';
 
 const OLLAMA_URL = 'http://localhost:11434/api/chat';
 
@@ -69,62 +70,67 @@ export async function POST(req: Request) {
 
     // Call 2: The Knowledge Check
     const quizPrompt = `
-      You are an Elite AI Engineering Tutor. Generate exactly THREE multiple-choice questions based on the tactical briefing just provided. You MUST output your response STRICTLY as a valid JSON array of 3 objects. Do not wrap it in markdown blockquotes or add conversational text.
+      You are an Elite AI Engineering Tutor. Generate exactly THREE multiple-choice questions based on the tactical briefing just provided. You MUST output your response STRICTLY as a valid JSON array of 3 objects.
+
+      CRITICAL JSON RULE FOR MATH:
+      Because this is a JSON string, you MUST double-escape all LaTeX backslashes. For example, you must write \\\\frac{1}{2} instead of \\frac{1}{2}, and \\\\hat{y} instead of \\hat{y}. If you do not double-escape, the JSON parser will crash.
 
       QUESTION CRITERIA:
       - Question 1: Must test the deep mathematical theory or core mechanics.
-      - Question 2: Must test the practical application using the Football Analogy.
-      - Question 3: Must test the Code Implementation/Syntax based on the Python snippets shown in the briefing.
+      - Question 2: Must test the practical application (Football Analogy).
+      - Question 3: Must test the Code Implementation syntax based on the Python snippets shown in the briefing.
 
       STRICT JSON SCHEMA:
       [
         {
-          "question": "Use LaTeX ($) for math here...",
+          "question": "Use double-escaped LaTeX ($) for math here...",
           "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
           "correct_index": 1,
           "explanation": "Why this is correct..."
-        },
-        { ... },
-        { ... }
+        }
       ]
+      Do NOT wrap the array in markdown backticks.
 
-      Ensure all LaTeX is properly escaped for JSON parsing.
-      
       CONCEPT: ${concept}
     `;
 
     // Call 3: The Interactive Lab (The Core Fix)
     const widgetPrompt = `
-      You are an Expert Visual UI Architect. Your task is to generate the JSON configuration for an interactive educational widget based on the provided concept. You MUST output STRICTLY using the <GenerateWidget component_placeholder_id="im_87cb6cfce297539d"> XML tag containing a fenced JSON code block. Do NOT output any conversational text. The JSON must define the interactive controls (sliders, toggles) and the visualization logic.
+      You are an Elite Data Visualization Engineer specializing in sports analytics. Your task is to generate a single, standalone HTML file that acts as an interactive educational widget for a machine learning concept.
 
-      Format Requirement:
-      <GenerateWidget component_placeholder_id="im_a92ebc0230982780" height="600px">
-      \`\`\`json
-      {
-        "widgetTitle": "...",
-        "educationalGoal": "...",
-        "controls": [{"type": "slider", "label": "...", "variable": "...", "min": 0, "max": 1, "step": 0.1}],
-        "visualizationLogic": "Describe exactly how the canvas should react when controls change."
-      }
-      \`\`\`
-      </GenerateWidget>
-      
+      CRITICAL INSTRUCTIONS:
+      1. Output EXACTLY AND ONLY raw HTML code. Do NOT wrap the code in markdown fences. Start immediately with <!DOCTYPE html>. Do not add introductory or concluding text.
+      2. The widget MUST be fully functional and self-contained. You MUST use the Chart.js library via CDN (<script src='https://cdn.jsdelivr.net/npm/chart.js'></script>).
+      3. The UI MUST include a <canvas> element where the actual mathematical chart is rendered. Do NOT leave the chart area blank or just provide CSS mockups.
+      4. You MUST write the custom JavaScript that:
+      a) Generates meaningful dummy data related to the concept (e.g., scatter points representing 'Goals' and 'Misses').
+      b) Initializes the Chart.js instance.
+      c) Listens to the HTML slider inputs and dynamically updates the chart's datasets, boundary lines, or curves in real-time when the sliders move.
+      5. Theme Constraints: Clean, modern 'Light Theme'. Use a white background, dark slate text, and 'Pitch Green' (#00b853) for primary accents or data lines. Map the math to football/soccer terminology (e.g., use 'Shot Distance' instead of 'X1').
+
+      Widget Requirement to Build: ${widgetRequirement}
       CONCEPT: ${concept}
-      WIDGET REQUIREMENT: ${widgetRequirement}
     `;
 
     // Call 4: The Training Drill & Interview
     const drillPrompt = `
-      You are a Senior Staff Software Engineer evaluating a junior dev. Generate a coding drill for the provided concept. Output format:
-      1. A brief markdown explanation of the algorithmic task.
-      2. A Python code block. I will provide a code skeleton; you must fill in the explanation of the TODOs but leave the actual code blank for the user to solve.
-      3. Below the code block, write the header '### Senior Interview Question' followed by a single, highly rigorous technical interview question based on the concept. The answer must be 5-7 lines max, written in a conversational, human engineering voice. Do not use AI-sounding bullet points.
+      You are a Senior Staff Software Engineer assigning a coding drill. Generate the setup instructions.
+
+      FORMATTING RULES:
+      - Use markdown backticks to format all variable names inline (e.g., \`manager_threshold\`).
+      - For LaTeX math inside the strings, you MUST double-escape the backslashes (e.g., \\\\log(y)).
+
+      You MUST output STRICTLY a naked JSON object matching this schema. Do NOT wrap the output in \`\`\`json fences. Start directly with the { brace:
+      {
+        "technical_briefing": "A Markdown explanation of the algorithmic task.",
+        "expected_outcome": "Specific bullet points describing exactly what the function should return. Provide actual technical hints."
+      }
       
       CODE CHALLENGE OBJECTIVE: ${codeChallengeObjective}
       CODE SKELETON: ${initialCodeSkeleton}
     `;
 
-    const [briefing, quizRaw, widgetSpec, drillRaw] = await Promise.all([
+    const [briefing, quizRaw, widgetRaw, drillRaw] = await Promise.all([
       callLLM(briefingPrompt),
       callLLM(quizPrompt),
       callLLM(widgetPrompt),
@@ -134,26 +140,26 @@ export async function POST(req: Request) {
     // Parsing Quiz
     let quiz = null;
     try {
-      const cleanedQuiz = quizRaw.replace(/```json/g, '').replace(/```/g, '').trim();
+      const cleanedQuiz = sanitizeLLMJSON(quizRaw);
       quiz = JSON.parse(cleanedQuiz);
     } catch (e) {
       console.error("Failed to parse quiz JSON:", quizRaw);
     }
 
-    // Processing Drill (Split into Markdown + Code + Interview)
-    let drillMarkdown = "";
-    let initialCode = "";
-    let interviewQuestion = "";
+    // Extracting HTML from Widget (Defensive passing of raw string)
+    const widgetHtml = widgetRaw.trim();
 
-    const codeBlockMatch = drillRaw.match(/```python([\s\S]*?)```/);
-    if (codeBlockMatch) {
-      drillMarkdown = drillRaw.split(/```python/)[0].trim();
-      initialCode = codeBlockMatch[1].trim();
-      const afterCode = drillRaw.split(/```/)[2] || "";
-      if (afterCode.includes('### Senior Interview Question')) {
-          interviewQuestion = afterCode.split('### Senior Interview Question')[1].trim();
-      }
-    } else {
+    // Processing Drill (Split into Markdown + Expected Outcome)
+    let drillMarkdown = "";
+    let expectedOutcome = "TBD";
+
+    try {
+      const cleanedDrill = sanitizeLLMJSON(drillRaw);
+      const drillData = JSON.parse(cleanedDrill);
+      drillMarkdown = drillData.technical_briefing || drillRaw;
+      expectedOutcome = drillData.expected_outcome || "TBD";
+    } catch (e) {
+      console.error("Failed to parse drill JSON:", drillRaw);
       drillMarkdown = drillRaw;
     }
 
@@ -161,10 +167,11 @@ export async function POST(req: Request) {
       ...loop,
       theory_markdown: briefing,
       quiz: quiz,
-      widget_spec: widgetSpec,
+      widget_spec: widgetHtml,
       drill_markdown: drillMarkdown,
-      initial_code: initialCode,
-      interview_question: interviewQuestion
+      initial_code: initialCodeSkeleton,
+      expected_output_description: expectedOutcome,
+      interview_question: "" // Generated during evaluation
     };
 
     return NextResponse.json(hydratedLoop);

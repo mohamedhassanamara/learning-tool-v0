@@ -9,7 +9,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Loop } from '@/types';
 import { useCourseStore } from '@/store/useCourseStore';
-import { Play, CheckCircle, XCircle, Loader2, Send } from 'lucide-react';
+import { Play, CheckCircle, Loader2, Send } from 'lucide-react';
 import { clsx } from 'clsx';
 
 interface TrainingDrillProps {
@@ -20,7 +20,7 @@ interface TrainingDrillProps {
 export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
   const [code, setCode] = useState(loop.initial_code);
   const [isEvaluating, setIsEvaluating] = useState(false);
-  const [evaluationResult, setEvaluationResult] = useState<{ pass: boolean; feedback: string } | null>(null);
+  const [evaluationResult, setEvaluationResult] = useState<{ status: string; feedback_markdown: string; interview_question: string | null } | null>(null);
   const [interviewAnswer, setInterviewAnswer] = useState('');
   const [isInterviewSubmitted, setIsInterviewSubmitted] = useState(false);
   
@@ -43,12 +43,16 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
       const result = await response.json();
       setEvaluationResult(result);
 
-      if (result.pass) {
+      if (result.status === 'PASS') {
         // We don't complete the loop yet, wait for interview
       }
     } catch (error) {
       console.error('Evaluation failed:', error);
-      setEvaluationResult({ pass: false, feedback: 'Connection to Local LLM failed. Ensure Ollama is running.' });
+      setEvaluationResult({ 
+        status: 'FAIL', 
+        feedback_markdown: 'Connection to Local LLM failed. Ensure Ollama is running.',
+        interview_question: null 
+      });
     } finally {
       setIsEvaluating(false);
     }
@@ -107,9 +111,9 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
               {evaluationResult && (
                 <span className={clsx(
                   "text-[10px] font-bold px-2 py-0.5 rounded uppercase",
-                  evaluationResult.pass ? "bg-pitch-green/20 text-pitch-green" : "bg-red-500/20 text-red-400"
+                  evaluationResult.status === 'PASS' ? "bg-pitch-green/20 text-pitch-green" : "bg-red-500/20 text-red-400"
                 )}>
-                  {evaluationResult.pass ? "PASS" : "FAIL"}
+                  {evaluationResult.status}
                 </span>
               )}
             </div>
@@ -135,13 +139,13 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                {evaluationResult && (
                  <p className={clsx(
                    "text-xs truncate font-mono",
-                   evaluationResult.pass ? "text-pitch-green" : "text-red-400"
+                   evaluationResult.status === 'PASS' ? "text-pitch-green" : "text-red-400"
                  )}>
-                   {evaluationResult.feedback}
+                   {evaluationResult.status === 'PASS' ? "Code verified successfully." : "Execution failed. Check console for details."}
                  </p>
                )}
             </div>
-            {!evaluationResult?.pass && (
+            {(!evaluationResult || evaluationResult.status !== 'PASS') && (
               <button
                 onClick={handleSubmit}
                 disabled={isEvaluating}
@@ -163,7 +167,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                 )}
               </button>
             )}
-            {evaluationResult?.pass && (
+            {evaluationResult?.status === 'PASS' && (
               <div className="flex items-center gap-2 px-4 py-2 bg-pitch-green/10 text-pitch-green rounded-md font-black text-xs uppercase">
                 <CheckCircle className="w-4 h-4" /> Code Verified
               </div>
@@ -173,7 +177,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
       </div>
 
       {/* Logs/Console Area */}
-      {!evaluationResult?.pass && (
+      {(!evaluationResult || evaluationResult.status !== 'PASS') && (
         <div className="bg-deep-slate rounded-xl p-6 border border-slate-800 shadow-2xl">
           <div className="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Execution Logs / System Console</span>
@@ -188,10 +192,40 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
             {isEvaluating && <div className="text-pitch-green animate-pulse">Running local evaluation via Ollama (gemma4)...</div>}
             {evaluationResult && (
               <div className={clsx(
-                "p-3 rounded bg-black/30 border-l-4",
-                evaluationResult.pass ? "border-pitch-green text-pitch-green" : "border-red-500 text-red-400"
+                "p-4 rounded-lg bg-black/40 border border-white/5",
+                evaluationResult.status === 'PASS' ? "border-l-4 border-l-pitch-green text-pitch-green" : "border-l-4 border-l-red-500 text-slate-300"
               )}>
-                <span className="font-bold">{evaluationResult.pass ? "[SUCCESS]" : "[FAILURE]"}</span> {evaluationResult.feedback}
+                <div className="font-bold mb-2 text-red-400">
+                  {evaluationResult.status === 'PASS' ? "[SUCCESS]" : "[FAILURE]"}
+                </div>
+                <div className="prose prose-invert prose-sm max-w-none prose-pre:bg-[#1e1e1e] prose-pre:border prose-pre:border-slate-800">
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkMath]} 
+                    rehypePlugins={[rehypeKatex]}
+                    components={{
+                      code({ node, inline, className, children, ...props }: any) {
+                        const match = /language-(\w+)/.exec(className || '');
+                        return !inline && match ? (
+                          <SyntaxHighlighter
+                            style={vs}
+                            language={match[1]}
+                            PreTag="div"
+                            className="rounded-md !my-4 !bg-[#1e1e1e]"
+                            {...props}
+                          >
+                            {String(children).replace(/\n$/, '')}
+                          </SyntaxHighlighter>
+                        ) : (
+                          <code className={clsx(className, "bg-white/10 px-1 py-0.5 rounded")} {...props}>
+                            {children}
+                          </code>
+                        );
+                      }
+                    }}
+                  >
+                    {evaluationResult.feedback_markdown}
+                  </ReactMarkdown>
+                </div>
               </div>
             )}
           </div>
@@ -199,7 +233,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
       )}
 
       {/* Interview Post-Mortem */}
-      {evaluationResult?.pass && loop.interview_question && (
+      {evaluationResult?.status === 'PASS' && evaluationResult.interview_question && (
         <div className="bg-white border-2 border-pitch-green rounded-xl p-8 shadow-xl animate-in slide-in-from-bottom-4 duration-700">
            <div className="flex flex-col gap-6">
               <div className="flex items-start gap-6">
@@ -209,7 +243,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                 <div className="flex-1">
                   <span className="text-[10px] font-black text-pitch-green uppercase tracking-widest bg-pitch-green/10 px-2 py-1 rounded">Senior Engineer Interview Phase</span>
                   <h4 className="mt-4 text-xl font-bold text-deep-slate italic leading-relaxed">
-                    "{loop.interview_question}"
+                    &ldquo;{evaluationResult.interview_question}&rdquo;
                   </h4>
                 </div>
               </div>
@@ -236,7 +270,7 @@ export function TrainingDrill({ loop, onComplete }: TrainingDrillProps) {
                 <div className="space-y-6 animate-in fade-in duration-500">
                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-100">
                       <h5 className="text-[10px] font-black text-slate-400 uppercase mb-2">Your Response</h5>
-                      <p className="text-slate-600 text-sm italic">"{interviewAnswer}"</p>
+                      <p className="text-slate-600 text-sm italic">&ldquo;{interviewAnswer}&rdquo;</p>
                    </div>
                    <div className="flex justify-center">
                       <button
